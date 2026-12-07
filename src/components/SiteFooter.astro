@@ -1,0 +1,65 @@
+---
+import FooterBrand from './FooterBrand.astro';
+import { SITE, SOCIAL_PROFILES } from '../config/site';
+
+const home = Astro.url.pathname === '/';
+const year = new Date().getUTCFullYear();
+---
+
+<div class:list={['footer-ending', { 'footer-ending-home': home }]}>
+  {
+    home && (
+      <div class="footer-outro" data-footer-outro>
+        <div class="footer-outro-screen">
+          <canvas class="footer-outro-field" aria-hidden="true"></canvas>
+          <FooterBrand outro />
+        </div>
+      </div>
+    )
+  }
+  <footer class="site-footer studio-footer" data-studio-footer>
+    <div class="footer-bottom">
+      <nav aria-label="Footer navigation">
+        <a href="/" data-scramble>Top</a>
+        <a href="/work/" data-scramble>Work</a>
+        <a href="/services/" data-scramble>Services</a>
+        <a href="/writing/" data-scramble>Writing</a>
+        <a href="/about/" data-scramble>About</a>
+        <a href="/resume/" data-scramble>Résumé</a>
+        <a href="/now/" data-scramble>Now</a>
+        <a href="/open-source/" data-scramble>Open source</a>
+        <a href="/search/" data-scramble>Search</a>
+      </nav>
+      <nav class="footer-social" aria-label="Social links">
+        <a href={`mailto:${SITE.email}`} data-scramble>Email</a>
+        <a href={SITE.discord} rel="me" data-scramble>Discord</a>
+        {
+          SOCIAL_PROFILES.map((profile) => (
+            <a href={profile.href} rel="me" data-scramble>
+              {profile.label}
+            </a>
+          ))
+        }
+      </nav>
+      <div class="footer-inquiry">
+        <a href="/contact/">Contact <span aria-hidden="true">↗</span></a>
+        <a href="/hire/">Start a project <span aria-hidden="true">↗</span></a>
+        <div class="footer-meta-links">
+          <a class="footer-privacy" href="/privacy/">Privacy</a>
+          <a class="footer-privacy" href="/rss.xml">RSS</a>
+          <a class="footer-privacy" href="/llms.txt">llms.txt</a>
+        </div>
+      </div>
+    </div>
+    <p class="footer-copyright">© {year} {SITE.name}</p>
+    {!home && <FooterBrand />}
+  </footer>
+</div>
+
+{
+  home && (
+    <script>
+      import '../scripts/footer-outro';
+    </script>
+  )
+}

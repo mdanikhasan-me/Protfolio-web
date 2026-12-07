@@ -1,0 +1,91 @@
+---
+import { getCollection, render } from 'astro:content';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import PageHero from '../components/PageHero.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema } from '../lib/schema';
+
+const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const renderedNotes = await Promise.all(
+  notes.map(async (note) => ({ note, Content: (await render(note)).Content })),
+);
+const formatter = new Intl.DateTimeFormat('en', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const latestTimestamp = notes.reduce(
+  (max, note) => Math.max(max, note.data.date.valueOf()),
+  0,
+);
+const latest = latestTimestamp > 0 ? new Date(latestTimestamp) : new Date('2026-12-07T00:00:00Z');
+const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Now' }];
+---
+
+<BaseLayout
+  title="Now: What MD Anik Hasan Is Building"
+  description="A dated public log of what MD Anik Hasan is currently building: Boilabin, Salty Steak local AI harness, and engineering notes."
+  schema={breadcrumbSchema(breadcrumbs)}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow="Current queue"
+    title="What I'm working on right now."
+    intro={`Last updated ${formatter.format(latest)}. Private business details stay off this page, and I edit it whenever my focus shifts.`}
+    workshop="Current Queue"
+    showGauge={false}
+  />
+
+  <section class="plain-section" aria-labelledby="now-list-title">
+    <h2 id="now-list-title">On the bench</h2>
+    <ul class="now-list">
+      {
+        renderedNotes.map(({ note, Content }) => (
+          <li class="now-item">
+            <div class="now-marker">
+              <span class="rail-label">{String(note.data.order).padStart(2, '0')} · {note.data.status}</span>
+              <time class="rail-label" datetime={note.data.date.toISOString().slice(0, 10)}>
+                {formatter.format(note.data.date)}
+              </time>
+            </div>
+            <div>
+              <h3>{note.data.title}</h3>
+              <p class="lede">{note.data.summary}</p>
+              <div class="prose">
+                <Content />
+              </div>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>
+
+<style>
+  .now-item {
+    display: grid;
+    gap: 1.5rem 3rem;
+    grid-template-columns: minmax(12rem, 0.34fr) minmax(0, 0.66fr);
+  }
+  .now-marker {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+  }
+  .now-item h3 {
+    margin-bottom: 0.5rem;
+  }
+  .now-item .lede {
+    font-size: 1rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 760px) {
+    .now-item {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

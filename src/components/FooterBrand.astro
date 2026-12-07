@@ -1,0 +1,69 @@
+---
+import { SITE } from '../config/site';
+import {
+  ANIK_GLYPH_BASELINE,
+  ANIK_GLYPH_SCALE,
+  ANIK_PATH_A,
+  ANIK_PATH_I,
+  ANIK_PATH_K,
+  ANIK_PATH_N,
+  ANIK_VIEWBOX_WIDTH,
+} from '../lib/anik-glyphs';
+interface Props { outro?: boolean }
+const { outro = false } = Astro.props;
+const width = outro ? 1000 : ANIK_VIEWBOX_WIDTH;
+const spacing = (width - ANIK_VIEWBOX_WIDTH) / 3;
+const edges = [0,237.133,265.132+spacing,306.568+spacing,433.544+spacing,474.33+spacing,502.343+spacing*2,546.44+spacing*2,574.436+spacing*3,618.531+spacing*3,width];
+// Reference trim paths start/end beyond the square animation's visible crop.
+// Convert that travel to this wordmark's coordinate system, not viewport edges.
+const guideScale = 1000 / (1100 * .862);
+const guideTop = 104.5 - 960.5 * guideScale;
+const guideBottom = 104.5 + 960.5 * guideScale;
+const guideX = (x: number) => 500 + (x - 550) * guideScale;
+const horizontalStart = guideX(548.833 + 960 * .58);
+const horizontalEnd = guideX(548.833 - 961 * .58);
+// Four construction rays around A. Separate paths preserve each trim direction.
+const diagonalPath = (px: number, py: number, angle: number, sx: number, sy: number, ax = 0, ay = 0, reverse = false) => {
+  const radians = angle * Math.PI / 180;
+  const points = (reverse ? [960, -961] : [-961, 960]).map(x => {
+    const dx = (x - ax) * sx;
+    const dy = (-136 - ay) * sy;
+    return `${guideX(px + dx * Math.cos(radians) - dy * Math.sin(radians))} ${104.5 + (py + dx * Math.sin(radians) + dy * Math.cos(radians) - 550) * guideScale}`;
+  });
+  return `M${points[0]} L${points[1]}`;
+};
+const diagonals = [
+  diagonalPath(310, 629.382, -60, -1.16, 1.16, 0, 0, true),
+  diagonalPath(269, 629.382, -60, -1.16, 1.16, 0, 0, true),
+  diagonalPath(822, 1598.407, 60, 1.26, 1.26, 965.874, -145.67),
+  diagonalPath(863.5, 1598.407, 60, 1.26, 1.26, 965.874, -145.67),
+];
+---
+  <a class="footer-brand" href="/" aria-label={`${SITE.name}, home`}>
+    <svg class="footer-drafting" viewBox={`0 0 ${width} 209`} aria-hidden="true">
+      {[2.282, 77.95, 171.42, 207.884].map(y => <path class="footer-guide-horizontal" pathLength="1" d={`M${horizontalStart} ${y} H${horizontalEnd}`} />)}
+      {edges.map(x => <path class="footer-guide-vertical" pathLength="1" d={`M${x} ${guideTop} V${guideBottom}`} />)}
+      {diagonals.map((d, index) => <path class:list={["footer-guide-diagonal", index < 2 ? "footer-guide-left" : "footer-guide-right"]} pathLength="1" d={d} />)}
+    </svg>
+    <svg class="footer-wordmark" viewBox={`0 0 ${width} 209`} aria-hidden="true">
+      <defs><g id="footer-anik-shapes">
+          <path
+            pathLength="1" vector-effect={outro ? "none" : "non-scaling-stroke"} fill-rule="evenodd"
+            d={ANIK_PATH_A}
+          ></path>
+          </g><g id="footer-anik-rest">
+          <g transform={`translate(${238.794 + spacing} ${ANIK_GLYPH_BASELINE}) scale(${ANIK_GLYPH_SCALE} -${ANIK_GLYPH_SCALE})`}>
+            <path pathLength="1" vector-effect={outro ? "none" : "non-scaling-stroke"} d={ANIK_PATH_N}></path>
+          </g>
+          <g transform={`translate(${476.005 + spacing * 2} ${ANIK_GLYPH_BASELINE}) scale(${ANIK_GLYPH_SCALE} -${ANIK_GLYPH_SCALE})`}>
+            <path pathLength="1" vector-effect={outro ? "none" : "non-scaling-stroke"} d={ANIK_PATH_I}></path>
+          </g>
+          <g transform={`translate(${548.098 + spacing * 3} ${ANIK_GLYPH_BASELINE}) scale(${ANIK_GLYPH_SCALE} -${ANIK_GLYPH_SCALE})`}>
+            <path pathLength="1" vector-effect={outro ? "none" : "non-scaling-stroke"} d={ANIK_PATH_K}></path>
+          </g>
+      </g></defs>
+      <use class="footer-monogram" href="#footer-anik-shapes" />
+      <use class="footer-wordmark-outline" href="#footer-anik-rest" />
+      <use class="footer-wordmark-fill" href="#footer-anik-rest" />
+    </svg>
+  </a>

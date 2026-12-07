@@ -1,0 +1,20 @@
+<canvas class="interior-background" aria-hidden="true"></canvas>
+<script>
+  import { createInteriorBackground } from '../scripts/interior-background';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('.interior-background');
+  if (canvas) {
+    try {
+      const background = createInteriorBackground(canvas);
+      window.addEventListener('pagehide', (event) => {
+        if (event.persisted) background.suspend(true);
+        else background.dispose();
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) background.suspend(false);
+      });
+    } catch {
+      canvas.hidden = true;
+    }
+  }
+</script>

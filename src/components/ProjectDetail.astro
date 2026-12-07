@@ -1,0 +1,267 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  boilabinOrganizationSchema,
+  breadcrumbSchema,
+  softwareApplicationSchema,
+  type SchemaNode,
+} from '../lib/schema';
+import Breadcrumbs from './Breadcrumbs.astro';
+import PageHero from './PageHero.astro';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+const breadcrumbs = [
+  { label: 'Home', href: '/' },
+  { label: 'Work', href: '/work/' },
+  { label: project.data.title },
+];
+
+const seoTitles: Record<string, string> = {
+  boilabin: 'Boilabin: Ecommerce Marketplace in Bangladesh | MD Anik Hasan',
+  soctukit: 'SoctuKit: Native Windows Automation App | MD Anik Hasan',
+  'uiu-discord-bot': 'UIU Discord Bot: Python Notice Automation | MD Anik Hasan',
+  'salty-potato-ai': 'Salty Steak: Local AI Workspace for Windows | MD Anik Hasan',
+};
+
+const seoDescriptions: Record<string, string> = {
+  boilabin:
+    'Boilabin is an ecommerce marketplace for Bangladesh built with Next.js 15, TypeScript, Prisma, and PostgreSQL (49 models). Founded and run by MD Anik Hasan.',
+  soctukit:
+    'SoctuKit is a native Windows desktop app built with C#, .NET 8, and WinUI 3 for scheduling posts and running user-directed social actions.',
+  'uiu-discord-bot':
+    'UIU Discord Bot uses Python and discord.py to post UIU notices without duplicates, check trimester dates, summarize text files, and calculate CGPA.',
+  'salty-potato-ai':
+    'Salty Steak is a local Windows AI workspace with chat, coding, computer use, research, model management, and local training tools.',
+};
+
+const mediaMeta: Record<
+  string,
+  { base: string; width: number; height: number; og: string; alt: string; relatedService: { label: string; href: string } }
+> = {
+  boilabin: {
+    base: '/media/projects/boilabin-preview',
+    width: 1600,
+    height: 900,
+    og: '/media/og/boilabin.jpg',
+    alt: 'Boilabin desktop fashion storefront capture, architecture strip, and Bangladesh payment options built by MD Anik Hasan',
+    relatedService: { label: 'Website development service', href: '/services/website-development/' },
+  },
+  soctukit: {
+    base: '/media/projects/soctukit',
+    width: 1600,
+    height: 900,
+    og: '/media/og/soctukit.jpg',
+    alt: 'SoctuKit native Windows social media automation desktop workspace screenshots',
+    relatedService: { label: 'Native Windows software service', href: '/services/native-windows-software/' },
+  },
+  'uiu-discord-bot': {
+    base: '/media/projects/uiu-discord-bot',
+    width: 1600,
+    height: 900,
+    og: '/media/og/uiu-discord-bot.jpg',
+    alt: 'UIU Discord Bot inside a Dusk-themed Discord window showing /notices, local /summary, Summer 2026 /calendar, and ephemeral /cgpa calculator',
+    relatedService: { label: 'Custom software & automation service', href: '/services/custom-software-development/' },
+  },
+  'salty-potato-ai': {
+    base: '/media/projects/salty-steak',
+    width: 1600,
+    height: 900,
+    og: '/media/og/salty-steak.jpg',
+    alt: 'Salty Steak local Windows AI desktop workspace showing chat, capability broker policy checks, and training validation loss',
+    relatedService: { label: 'Native Windows software service', href: '/services/native-windows-software/' },
+  },
+};
+
+const info = mediaMeta[project.id];
+const ogImage = info?.og ?? '/media/og/default.png';
+const officialUrl =
+  project.id === 'salty-potato-ai' ? 'https://mdanikhasan-me.github.io/Salty-Steak-/' : undefined;
+
+const schemas: SchemaNode[] = [breadcrumbSchema(breadcrumbs)];
+if (project.id === 'boilabin') {
+  schemas.push(
+    boilabinOrganizationSchema(),
+    softwareApplicationSchema({
+      name: 'Boilabin',
+      description: seoDescriptions.boilabin ?? project.data.description,
+      route: project.data.route,
+      applicationCategory: 'ShoppingApplication',
+      operatingSystem: 'Web',
+      image: ogImage,
+      programmingLanguage: ['TypeScript', 'Next.js', 'SQL'],
+      ...(project.data.firstRecordedAt ? { dateCreated: project.data.firstRecordedAt } : {}),
+      dateModified: project.data.updatedAt,
+    }),
+  );
+} else if (project.id === 'soctukit') {
+  schemas.push(
+    softwareApplicationSchema({
+      name: 'SoctuKit',
+      description: seoDescriptions.soctukit ?? project.data.description,
+      route: project.data.route,
+      applicationCategory: 'SocialNetworkingApplication',
+      operatingSystem: 'Windows',
+      image: ogImage,
+      ...(project.data.publicRepository ? { codeRepository: project.data.publicRepository } : {}),
+      programmingLanguage: ['C#', 'XAML'],
+      ...(project.data.firstRecordedAt ? { dateCreated: project.data.firstRecordedAt } : {}),
+      dateModified: project.data.updatedAt,
+      isFreeOpenSource: true,
+    }),
+  );
+} else if (project.id === 'uiu-discord-bot') {
+  schemas.push(
+    softwareApplicationSchema({
+      name: 'UIU Discord Bot',
+      description: seoDescriptions['uiu-discord-bot'] ?? project.data.description,
+      route: project.data.route,
+      applicationCategory: 'UtilitiesApplication',
+      operatingSystem: 'Cross-platform (Python / Discord)',
+      image: ogImage,
+      ...(project.data.publicRepository ? { codeRepository: project.data.publicRepository } : {}),
+      programmingLanguage: ['Python'],
+      ...(project.data.firstRecordedAt ? { dateCreated: project.data.firstRecordedAt } : {}),
+      dateModified: project.data.updatedAt,
+      isFreeOpenSource: true,
+    }),
+  );
+} else if (project.id === 'salty-potato-ai') {
+  schemas.push(
+    softwareApplicationSchema({
+      name: 'Salty Steak',
+      description: seoDescriptions['salty-potato-ai'] ?? project.data.description,
+      route: project.data.route,
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Windows',
+      image: ogImage,
+      programmingLanguage: ['C#', 'Python', 'TypeScript'],
+      ...(project.data.publicRepository ? { codeRepository: project.data.publicRepository } : {}),
+      ...(officialUrl ? { officialUrl } : {}),
+      ...(project.data.firstRecordedAt ? { dateCreated: project.data.firstRecordedAt } : {}),
+      dateModified: project.data.updatedAt,
+      isFreeOpenSource: true,
+    }),
+  );
+}
+
+const dateFormatter = new Intl.DateTimeFormat('en', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+---
+
+<BaseLayout
+  title={seoTitles[project.id] ?? `${project.data.title} | MD Anik Hasan`}
+  description={seoDescriptions[project.id] ?? project.data.description}
+  canonicalPath={project.data.route}
+  schema={schemas}
+  shareImage={ogImage}
+  shareImageAlt={info?.alt ?? `${project.data.title} project preview`}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow={project.data.kind}
+    title={project.data.title}
+    intro={project.data.description}
+    showGauge={false}
+    meta={[project.data.status, project.data.role]}
+  />
+
+  {
+    info && (
+      <figure class="project-showcase-media">
+        <picture>
+          <source media="(max-width: 760px)" srcset={`${info.base}-960.webp`} />
+          <img
+            src={`${info.base}-1600.webp`}
+            srcset={`${info.base}-960.webp 960w, ${info.base}-1600.webp ${info.width}w`}
+            sizes="(max-width: 760px) 92vw, min(1240px, 88vw)"
+            width={info.width}
+            height={info.height}
+            alt={info.alt}
+            loading="eager"
+            decoding="async"
+            fetchpriority="high"
+          />
+        </picture>
+      </figure>
+    )
+  }
+
+  <div class="content-layout">
+    <aside class="content-rail" aria-label="Project details">
+      <div>
+        <p class="rail-label">Status</p>
+        <p>{project.data.status}</p>
+      </div>
+      <div>
+        <p class="rail-label">Role</p>
+        <p>{project.data.role}</p>
+      </div>
+      {
+        project.data.firstRecordedAt && (
+          <div>
+            <p class="rail-label">First recorded</p>
+            <p>
+              <time datetime={project.data.firstRecordedAt.toISOString().slice(0, 10)}>
+                {dateFormatter.format(project.data.firstRecordedAt)}
+              </time>
+            </p>
+          </div>
+        )
+      }
+      <div>
+        <p class="rail-label">Updated</p>
+        <p>
+          <time datetime={project.data.updatedAt.toISOString().slice(0, 10)}>
+            {dateFormatter.format(project.data.updatedAt)}
+          </time>
+        </p>
+      </div>
+      {
+        project.data.technologies.length > 0 && (
+          <div>
+            <p class="rail-label">{project.id === 'uiu-discord-bot' ? 'Built with' : 'Technical details'}</p>
+            <ul>
+              {project.data.technologies.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
+      {
+        officialUrl && (
+          <a href={officialUrl} rel="noopener">
+            Official project site <span aria-hidden="true">↗</span>
+          </a>
+        )
+      }
+      {
+        project.data.publicRepository && (
+          <a href={project.data.publicRepository} rel="noopener">
+            Public repository <span aria-hidden="true">↗</span>
+          </a>
+        )
+      }
+      {
+        info?.relatedService && (
+          <a href={info.relatedService.href}>
+            {info.relatedService.label} <span aria-hidden="true">↗</span>
+          </a>
+        )
+      }
+    </aside>
+    <article class="prose">
+      <Content />
+    </article>
+  </div>
+</BaseLayout>

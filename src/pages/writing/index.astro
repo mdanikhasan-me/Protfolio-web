@@ -1,0 +1,90 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { breadcrumbSchema, collectionPageSchema } from '../../lib/schema';
+
+const articles = (await getCollection('articles', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf(),
+);
+const description =
+  'First-hand engineering notes by MD Anik Hasan on native Windows apps, Python automation, Boilabin, and building and running language models locally.';
+---
+
+<BaseLayout
+  title="Writing & Technical Field Notes | MD Anik Hasan"
+  description={description}
+  hasBengali
+  schema={[
+    breadcrumbSchema([{ label: 'Home', href: '/' }, { label: 'Writing' }]),
+    collectionPageSchema({
+      name: 'Writing by MD Anik Hasan',
+      description,
+      route: '/writing/',
+      items: articles.map((article) => ({
+        name: article.data.title,
+        route: `/writing/${article.id}/`,
+        description: article.data.description,
+      })),
+    }),
+  ]}
+>
+  <section class="writing-archive" aria-labelledby="writing-title">
+    <h1 id="writing-title">Writing</h1>
+    <h2 id="article-list-title" class="sr-only">Published notes</h2>
+    <ol class="writing-list" aria-labelledby="article-list-title">
+      {
+        articles.map((article) => (
+          <li class="writing-row">
+            <a
+              class="writing-row-link"
+              href={`/writing/${article.id}/`}
+              aria-labelledby={`title-${article.id}`}
+            >
+              <div class="writing-row-meta">
+                <time datetime={article.data.publishedAt.toISOString()}>
+                  {article.data.publishedAt
+                    .toISOString()
+                    .slice(0, 10)
+                    .replace('-', ' ')
+                    .replace('-', '.')}
+                </time>
+                <span>[ {article.data.topics.join(' · ')} ]</span>
+              </div>
+              <h3 id={`title-${article.id}`}>{article.data.title}</h3>
+              <p class="writing-row-description">{article.data.description}</p>
+              <span class="writing-row-arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+    <div class="writing-archive-note">
+      <p class="eyebrow">Notes / <span lang="bn">লেখালেখি</span></p>
+      <p>
+        Short notes on software I built and what broke along the way. Half-written drafts stay
+        private until they say something useful.
+      </p>
+      <p class="feed-link"><a href="/rss.xml">Subscribe via RSS</a></p>
+    </div>
+  </section>
+  <script>
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rows = document.querySelectorAll<HTMLElement>('.writing-row');
+    if (!reducedMotion && 'IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            (entry.target as HTMLElement).dataset.revealed = 'true';
+            observer.unobserve(entry.target);
+          }
+        },
+        { threshold: 0.1 },
+      );
+      rows.forEach((row) => {
+        row.dataset.revealed = 'false';
+        observer.observe(row);
+      });
+    }
+  </script>
+</BaseLayout>

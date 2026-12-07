@@ -1,0 +1,199 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  breadcrumbSchema,
+  serviceSchema,
+  type FaqItem,
+} from '../lib/schema';
+import Breadcrumbs from './Breadcrumbs.astro';
+import PageHero from './PageHero.astro';
+
+interface Props {
+  service: CollectionEntry<'services'>;
+}
+
+const { service } = Astro.props;
+const { Content } = await render(service);
+const route = `/services/${service.id}/`;
+const breadcrumbs = [
+  { label: 'Home', href: '/' },
+  { label: 'Services', href: '/services/' },
+  { label: service.data.title },
+];
+
+const proofLinks: Record<string, string> = {
+  Boilabin: '/work/boilabin/',
+  'Salty Steak': '/lab/salty-potato-ai/',
+  SoctuKit: '/work/soctukit/',
+  'UIU Discord Bot': '/work/uiu-discord-bot/',
+};
+
+const resolveProofHref = (label: string): string | undefined => {
+  for (const [key, href] of Object.entries(proofLinks)) {
+    if (label.toLowerCase().includes(key.toLowerCase())) return href;
+  }
+  return undefined;
+};
+
+const serviceFaqs: Record<string, FaqItem[]> = {
+  'website-development': [
+    {
+      question: 'Do you work with clients outside Bangladesh?',
+      answer:
+        'Yes. I take on both local and remote projects worldwide, using email, Discord, and short written check-ins.',
+    },
+    {
+      question: 'Do you handle both frontend and backend deployment?',
+      answer:
+        'Yes. I write the UI, backend APIs, database tables, login flows, admin pages, basic SEO tags, and deploy the finished site.',
+    },
+    {
+      question: 'How should I start an inquiry?',
+      answer:
+        'Send a few lines on what the site should do, any current links, your rough timeline, and a budget range if you have one via email or the Start a Project page.',
+    },
+  ],
+  'custom-software-development': [
+    {
+      question: 'What kinds of automation and custom software do you build?',
+      answer:
+        'Scheduled scrapers and notice bots in Python and discord.py, internal admin dashboards, API scripts, and small standalone Windows tools.',
+    },
+    {
+      question: 'When should I ask for custom software instead of an off-the-shelf tool?',
+      answer:
+        'When your team loses hours each week to manual copy-pasting or odd file formats, or when data has to stay on local computers instead of a monthly cloud service.',
+    },
+    {
+      question: 'Do I get the source code and setup notes?',
+      answer:
+        'Yes. You get the code, install steps, environment variable list, and plain error logs so another developer can maintain it later.',
+    },
+  ],
+  'native-windows-software': [
+    {
+      question: 'What stack do you use for Windows apps?',
+      answer:
+        'C#, .NET 8, WinUI 3, Windows App SDK, XAML, and MVVM, with Windows Credential Manager for secrets, xUnit for tests, and Inno Setup for the installer.',
+    },
+    {
+      question: 'Why pick native WinUI 3 over Electron?',
+      answer:
+        'Native apps open faster, use far less RAM, work directly with Windows security APIs, and feel at home on Windows 11.',
+    },
+    {
+      question: 'Do you test releases and build the installer?',
+      answer:
+        'Yes. I write xUnit tests for the core logic and package releases into an installer with predictable upgrade and local file paths.',
+    },
+  ],
+};
+
+const seoTitles: Record<string, string> = {
+  'website-development': 'Full-Stack Website Development in Bangladesh | MD Anik Hasan',
+  'custom-software-development': 'Custom Software & Automation in Bangladesh | MD Anik Hasan',
+  'native-windows-software': 'Native Windows Software (C# / WinUI 3) | MD Anik Hasan',
+};
+
+const seoDescriptions: Record<string, string> = {
+  'website-development':
+    'Full-stack website, ecommerce, and web app development available remotely worldwide: frontend, backend, database, APIs, SEO, and deployment.',
+  'custom-software-development':
+    'Custom software, internal tools, Python automation, and API integrations built by MD Anik Hasan for teams in Bangladesh and remotely.',
+  'native-windows-software':
+    'Native Windows desktop applications built with C#, .NET 8, WinUI 3, XAML, MVVM, secure credential storage, xUnit tests, and packaged installers.',
+};
+
+const hireParam =
+  service.id === 'website-development'
+    ? 'website'
+    : service.id === 'native-windows-software'
+      ? 'windows'
+      : 'software';
+
+const faqs = serviceFaqs[service.id] ?? [];
+const dateFormatter = new Intl.DateTimeFormat('en', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+---
+
+<BaseLayout
+  title={seoTitles[service.id] ?? service.data.seoTitle}
+  description={seoDescriptions[service.id] ?? service.data.description}
+  canonicalPath={route}
+  schema={[
+    breadcrumbSchema(breadcrumbs),
+    serviceSchema(
+      service.data.title,
+      seoDescriptions[service.id] ?? service.data.description,
+      route,
+    ),
+  ]}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow={service.data.eyebrow}
+    title={service.data.title}
+    intro={service.data.intro}
+    showGauge={false}
+  />
+
+  <div class="content-layout">
+    <aside class="content-rail" aria-label="Service overview">
+      <div>
+        <p class="rail-label">Useful for</p>
+        <ul>
+          {service.data.focus.map((item) => <li>{item}</li>)}
+        </ul>
+      </div>
+      <div>
+        <p class="rail-label">Related proof</p>
+        <ul>
+          {
+            service.data.featuredProof.map((item) => {
+              const href = resolveProofHref(item);
+              return <li>{href ? <a href={href}>{item}</a> : item}</li>;
+            })
+          }
+        </ul>
+      </div>
+      <div>
+        <p class="rail-label">Availability</p>
+        <p>Bangladesh &amp; Remote worldwide</p>
+      </div>
+      <div>
+        <p class="rail-label">Updated</p>
+        <p>
+          <time datetime={service.data.updatedAt.toISOString().slice(0, 10)}>
+            {dateFormatter.format(service.data.updatedAt)}
+          </time>
+        </p>
+      </div>
+      <a href={`/hire/?service=${hireParam}`}>
+        Start a project <span aria-hidden="true">↗</span>
+      </a>
+    </aside>
+    <article class="prose">
+      <Content />
+      {
+        faqs.length > 0 && (
+          <section class="faq-block" aria-labelledby="service-faq-heading">
+            <h2 id="service-faq-heading">Frequently asked questions</h2>
+            <dl class="faq-list">
+              {faqs.map((item) => (
+                <div class="faq-item">
+                  <dt>{item.question}</dt>
+                  <dd>{item.answer}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )
+      }
+    </article>
+  </div>
+</BaseLayout>

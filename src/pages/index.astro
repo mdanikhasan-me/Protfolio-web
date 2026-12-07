@@ -1,0 +1,688 @@
+---
+import { getCollection } from 'astro:content';
+import AnikWordmark from '../components/AnikWordmark.astro';
+import MissionChapter from '../components/MissionChapter.astro';
+import { SITE } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  boilabinOrganizationSchema,
+  collectionPageSchema,
+  offerCatalogSchema,
+  websiteSchema,
+} from '../lib/schema';
+import '../styles/home.css';
+
+const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const services = (await getCollection('services', ({ data }) => !data.draft)).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const articles = (await getCollection('articles', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf())
+  .slice(0, 2);
+const leadProject = projects.find((project) => project.id === 'boilabin') ?? projects[0];
+if (!leadProject) throw new Error('At least one published project is required.');
+
+const mediaMeta: Record<string, { base: string; width: number; height: number }> = {
+  boilabin: { base: '/media/projects/boilabin-preview', width: 1600, height: 900 },
+  soctukit: { base: '/media/projects/soctukit', width: 1600, height: 900 },
+  'uiu-discord-bot': { base: '/media/projects/uiu-discord-bot', width: 1600, height: 900 },
+  'salty-potato-ai': { base: '/media/projects/salty-steak', width: 1600, height: 900 },
+};
+
+const projectAnnotations: Record<string, string> = {
+  boilabin: 'নিজেই এই ই-কমার্স প্ল্যাটফর্মটা বানিয়েছি, নিজেই চালাই।',
+  'salty-potato-ai': 'নিজের কম্পিউটারে চালানোর জন্য একটা AI ওয়ার্কস্পেস বানাচ্ছি।',
+  soctukit: 'Windows-এর জন্য সোশ্যাল মিডিয়া অটোমেশন অ্যাপ।',
+  'uiu-discord-bot': 'UIU-র নতুন নোটিশ, সরাসরি Discord-এ।',
+};
+
+const bengaliArticleTitles: Record<string, string> = {
+  'what-a-university-notice-bot-needs-to-get-right': 'UIU নোটিশ বট যেভাবে কাজ করে',
+  'why-build-a-language-model-from-scratch': 'নিজের ল্যাঙ্গুয়েজ মডেল কেন বানাচ্ছি',
+};
+---
+
+<BaseLayout
+  bodyClass="home-page home-v5"
+  schema={[
+    websiteSchema(),
+    boilabinOrganizationSchema(),
+    collectionPageSchema({
+      name: `${SITE.name} Selected Work`,
+      description: SITE.description,
+      route: '/',
+      items: projects.map((project) => ({
+        name: project.data.title,
+        route: project.data.route,
+        description: project.data.description,
+      })),
+    }),
+    offerCatalogSchema(
+      services.map((service) => ({
+        title: service.data.title,
+        description: service.data.intro,
+        route: `/services/${service.id}/`,
+      })),
+    ),
+  ]}
+  hasBengali
+  hideHeader
+>
+  <link
+    slot="head"
+    rel="preload"
+    href="/media/identity/reference-a-desktop.glb?v=20260731-restored-broad-02"
+    as="fetch"
+    type="model/gltf-binary"
+    crossorigin="anonymous"
+  />
+
+  <header class="reference-global-nav" slot="header">
+    <a class="reference-mark" href="/" aria-label="MD Anik Hasan, home">
+      <strong><AnikWordmark /></strong>
+    </a>
+
+    <nav class="reference-nav" aria-label="Primary navigation">
+      <a href="/writing/">Writing</a>
+      <a href="/work/">Work</a>
+      <a href="/about/">About</a>
+      <a href="/services/">Services</a>
+    </nav>
+
+    <div class="reference-nav-actions">
+      <a class="reference-contact-pill" href="/contact/">
+        <span class="contact-label-track">
+          <span class="contact-label">Contact <span aria-hidden="true">&nearr;</span></span>
+          <span class="contact-label-hover" aria-hidden="true">Contact &nearr;</span>
+        </span>
+      </a>
+
+      <button
+        type="button"
+        class="sound-toggle"
+        data-sound-toggle
+        data-muted="true"
+        aria-pressed="false"
+        aria-label="সাউন্ড চালু করুন"
+        title="সাউন্ড চালু / বন্ধ"
+      >
+        <span class="sound-bar" aria-hidden="true"></span>
+        <span class="sound-bar" aria-hidden="true"></span>
+        <span class="sound-bar" aria-hidden="true"></span>
+      </button>
+
+      <details class="reference-mobile-menu">
+        <summary aria-label="Open navigation"><span aria-hidden="true"></span></summary>
+        <div>
+          <a href="/work/">Work</a>
+          <a href="/services/">Services</a>
+          <a href="/writing/">Writing</a>
+          <a href="/about/">About</a>
+          <a href="/resume/">Résumé</a>
+          <a href="/now/">Now</a>
+          <a href="/search/">Search</a>
+          <a href="/contact/">Contact</a>
+          <a href={`mailto:${SITE.email}`}>Email</a>
+          <a href={SITE.discord} rel="me">Discord</a>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <!-- Minimal bottom sound consent strip matching reference SoundIntro__ layout -->
+  <aside
+    class="sound-intro"
+    data-sound-intro
+    role="dialog"
+    aria-label="সাউন্ড সেটিংস"
+    hidden
+  >
+    <span class="sound-intro-rule" aria-hidden="true"></span>
+    <p class="sound-intro-label">
+      <span class="sound-intro-marker" aria-hidden="true"></span>
+      sound
+    </p>
+    <p class="sound-intro-text" lang="bn">এই সাইটে হালকা ব্যাকগ্রাউন্ড সাউন্ড আছে। চালু করবেন?</p>
+    <div class="sound-intro-actions">
+      <button type="button" data-sound-accept lang="bn">চালু করুন</button>
+      <button type="button" data-sound-decline lang="bn">বন্ধ থাকুক</button>
+    </div>
+  </aside>
+  <p class="sound-hint" lang="bn" data-sound-hint role="status" aria-live="polite" hidden></p>
+
+  <nav class="section-rail" aria-label="Page sections" data-section-rail>
+    <a href="#home-title" data-section-link="top" aria-current="location"><span>Top</span></a>
+    <a href="#selected-work" data-section-link="works"><span>Works</span></a>
+    <a href="#mission-title" data-section-link="about"><span>About</span></a>
+    <a href="#evidence-title" data-section-link="vision"><span>Vision</span></a>
+    <a href="#services-dimension" data-section-link="services"><span>Services</span></a>
+  </nav>
+
+  <div class="reference-world" data-reference-world>
+    <div class="reference-world-scene">
+      <canvas class="reference-model" data-reference-canvas aria-hidden="true"></canvas>
+      <div class="reference-telemetry reference-telemetry-right">
+        <p>Identity / Quaternion</p>
+        <dl>
+          <div><dt>STATE</dt><dd data-reference-state>REST</dd></div>
+          <div class="reference-quaternion">
+            <dt>QUAT</dt><dd data-reference-fold>0.00 0.00 0.00 1.00</dd>
+          </div>
+          <div><dt>FORM</dt><dd>01 shell</dd></div>
+          <div><dt>ORIGIN</dt><dd>ANIK / 01</dd></div>
+        </dl>
+        <button
+          class="reference-axis-gizmo"
+          type="button"
+          data-reference-gizmo
+          aria-label="Drag or use arrow keys to rotate the identity sculpture"
+        >
+          <svg viewBox="0 0 136 136" aria-hidden="true">
+            {
+              ['xy', 'xz', 'yz'].map((plane) => (
+                <g>
+                  <path class="gizmo-orbit" data-reference-orbit={plane} />
+                  <path class="gizmo-hit" data-reference-ring={plane} />
+                </g>
+              ))
+            }
+            <circle class="gizmo-orbit gizmo-outer" cx="68" cy="68" r="55.83148"></circle>
+            <circle class="gizmo-hit" data-reference-ring="outer" cx="68" cy="68" r="55.83148"></circle>
+            {
+              (['nx', 'ny', 'nz', 'x', 'y', 'z'] as const).map((axis) => (
+                <g data-reference-axis={axis} class={`gizmo-axis gizmo-axis-${axis}`}>
+                  <line x1="68" y1="68" x2="68" y2="68" />
+                  <circle cx="68" cy="68" r="8" />
+                  <text x="68" y="68" text-anchor="middle" dy="3.5">
+                    {axis.startsWith('n') ? `-${axis.slice(1).toUpperCase()}` : axis.toUpperCase()}
+                  </text>
+                </g>
+              ))
+            }
+          </svg>
+        </button>
+        <button type="button" data-reference-reset>Reset quaternion</button>
+      </div>
+    </div>
+
+    <section class="reference-opening" aria-labelledby="home-title" data-reference-opening>
+      <div class="reference-opening-stage">
+        <div class="reference-opening-ui">
+          <div class="reference-intro">
+            <p class="sr-only">
+              MD Anik Hasan is a full-stack website and native Windows software developer in Bangladesh,
+              Bangladesh, and founder of Boilabin, an online ecommerce marketplace.
+            </p>
+            <fieldset class="material-controls">
+              <legend>Identity Material</legend>
+              <label>
+                roughness
+                <input data-material-roughness type="range" min="0" max="1" step="0.01" value="0.1" />
+                <output data-material-roughness-value>0.10</output>
+              </label>
+              <label>
+                noiseScale
+                <input data-material-noise type="range" min="0.1" max="20" step="0.1" value="9" />
+                <output data-material-noise-value>9.0</output>
+              </label>
+              <div class="material-color-row">
+                <span>color</span>
+                <button
+                  class="material-color-toggle"
+                  type="button"
+                  data-color-toggle
+                  aria-expanded="false"
+                  aria-controls="material-color-panel"
+                  aria-label="Edit sculpture color"
+                >
+                  <i data-color-swatch></i>
+                  <output data-material-color-value>{'{r: 255, g: 255, b: 255}'}</output>
+                </button>
+                <input data-material-color type="hidden" value="#ffffff" />
+              </div>
+              <div class="material-color-panel" id="material-color-panel" data-color-panel hidden>
+                <div
+                  class="color-saturation"
+                  data-color-saturation
+                  role="group"
+                  tabindex="0"
+                  aria-label="Saturation and brightness. Use arrow keys or drag to adjust."
+                >
+                  <i data-color-cursor></i>
+                </div>
+                <input
+                  class="color-hue"
+                  data-color-hue
+                  type="range"
+                  min="0"
+                  max="360"
+                  value="0"
+                  aria-label="Color hue"
+                />
+                <div class="color-channels">
+                  <span>RGB</span>
+                  {
+                    ['Red', 'Green', 'Blue'].map((channel) => (
+                      <input
+                        data-color-channel
+                        type="number"
+                        min="0"
+                        max="255"
+                        value="255"
+                        aria-label={channel}
+                      />
+                    ))
+                  }
+                </div>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="reference-feed">
+            <span>Writing</span>
+            {
+              articles.map((article) => {
+                const bnTitle = bengaliArticleTitles[article.id];
+                return (
+                  <a href={`/writing/${article.id}/`}>
+                    <time datetime={article.data.publishedAt.toISOString()}>
+                      {article.data.publishedAt.toISOString().slice(0, 10).replaceAll('-', '.')}
+                    </time>
+                    {bnTitle ? <span lang="bn">{bnTitle}</span> : <span>{article.data.title}</span>}
+                  </a>
+                );
+              })
+            }
+          </div>
+
+          <div class="reference-progress" aria-hidden="true">
+            <span>Move</span>
+            <i></i>
+            <span>Rest</span>
+          </div>
+        </div>
+
+        <div class="reference-opening-copy">
+          <p>MD Anik Hasan · Bangladesh</p>
+          <h1 id="home-title">Web and software developer.</h1>
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="curve-work"
+      id="selected-work"
+      aria-labelledby="selected-work-title"
+      aria-describedby="selected-work-instructions"
+      data-curve-work
+      tabindex="0"
+    >
+      <div class="curve-work-sticky">
+        <header class="curve-work-header">
+          <p id="selected-work-instructions">Works / scroll, swipe or use the arrow keys</p>
+          <h2 id="selected-work-title">Selected work</h2>
+        </header>
+
+        <ol class="curve-track" data-curve-track>
+          {
+            projects.map((project, index) => {
+              const media = mediaMeta[project.id] ?? {
+                base: `/media/projects/${project.id}`,
+                width: 1600,
+                height: 900,
+              };
+              return (
+                <li
+                  class="curve-card"
+                  data-curve-card
+                  data-project-index={index}
+                  data-project-title={project.data.title}
+                  data-project-description={project.data.description}
+                  data-project-route={project.data.route}
+                  data-project-tone={project.id}
+                  data-project-status={project.data.status}
+                  data-project-kind={project.data.kind}
+                  data-project-updated={project.data.firstRecordedAt.toISOString().slice(0, 10)}
+                  data-project-annotation={projectAnnotations[project.id]}
+                  data-project-role={project.data.role}
+                  data-project-media={`${media.base}-1600.webp`}
+                >
+                  <a href={project.data.route}>
+                    <picture>
+                      <source media="(max-width: 720px)" srcset={`${media.base}-960.webp`} />
+                      <img
+                        src={`${media.base}-1600.webp`}
+                        width={media.width}
+                        height={media.height}
+                        alt={`${project.data.title}, ${project.data.kind} preview`}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </picture>
+                    <span class="curve-card-meta">
+                      <small>{String(index + 1).padStart(2, '0')}</small>
+                      <strong>{project.data.title}</strong>
+                      <small>{project.data.status}</small>
+                      <span class="curve-card-desc">{project.data.description}</span>
+                    </span>
+                  </a>
+                </li>
+              );
+            })
+          }
+        </ol>
+
+        <div class="curve-work-detail" aria-live="polite">
+          <span data-curve-count>01 / {String(projects.length).padStart(2, '0')}</span>
+          <div>
+            <div class="curve-project-dateline">
+              <time
+                class="curve-project-date"
+                data-curve-date
+                datetime={leadProject.data.firstRecordedAt.toISOString().slice(0, 10)}
+                title="Earliest recorded repository commit"
+              >
+                {leadProject.data.firstRecordedAt.toISOString().slice(0, 10).replaceAll('-', '.')}
+              </time>
+              <span class="curve-project-annotation" data-curve-annotation lang="bn">
+                {projectAnnotations[leadProject.id]}
+              </span>
+            </div>
+            <h3 data-curve-title>{leadProject.data.title}</h3>
+            <p data-curve-description>{leadProject.data.description}</p>
+            <ul class="curve-project-tags" aria-label="Project details">
+              <li data-curve-kind>{leadProject.data.kind}</li>
+              <li data-curve-role>{leadProject.data.role}</li>
+            </ul>
+          </div>
+          <a data-curve-link href={leadProject.data.route}>
+            Open project <span aria-hidden="true">&nearr;</span>
+          </a>
+        </div>
+
+        <div class="curve-controls" role="group" aria-label="Project controls">
+          <button
+            class="curve-nav-button"
+            type="button"
+            data-curve-previous
+            aria-label="Previous project"
+          >
+            &larr;
+          </button>
+          <button
+            class="curve-nav-button"
+            type="button"
+            data-curve-next
+            aria-label="Next project"
+          >
+            &rarr;
+          </button>
+        </div>
+        <a class="curve-more-works" href="/work/">More Works <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <div class="works-outro" data-works-outro aria-hidden="true"></div>
+    <div class="world-handoff-space" aria-hidden="true"></div>
+  </div>
+
+  <div class="light-chapters" data-light-chapters>
+    <div class="light-scene"><canvas data-light-canvas aria-hidden="true"></canvas></div>
+    <MissionChapter />
+
+    <section class="evidence-chapter vision-chapter" aria-labelledby="evidence-title">
+      <div class="vision-stage">
+        <div class="evidence-index" aria-hidden="true">VISION</div>
+        <div class="evidence-heading">
+          <h2 id="evidence-title" lang="bn">
+            <span>
+              আমার একটা অদ্ভুত অভ্যাস আছে। হঠাৎ করেই নতুন কোনো প্রজেক্ট শুরু করি, আর সেটার পেছনে
+              সময় দিতে আমার সত্যিই ভালো লাগে।
+            </span>
+          </h2>
+        </div>
+        <div class="evidence-copy">
+          <p>The best part is still when something I wrote finally works.</p>
+          <a href="/work/">See what I've built <span aria-hidden="true">↗</span></a>
+        </div>
+        <fieldset class="vision-screen-controls">
+          <legend>Identity Screen</legend>
+          <label>
+            noiseScale
+            <input data-screen-noise type="range" min="0.1" max="5" step="0.1" value="1" />
+            <output data-screen-noise-value>1.0</output>
+          </label>
+        </fieldset>
+      </div>
+    </section>
+
+    <section
+      class="service-dimension"
+      id="services-dimension"
+      aria-labelledby="service-dimension-heading"
+      data-service-dimension
+    >
+      <h2 class="sr-only" id="service-dimension-heading">Services and lab</h2>
+      <div class="service-dim-sticky">
+        <div class="service-dim-list">
+          <article class="service-dim-item" data-service-item="0" data-active="true">
+            <a
+              class="service-dim-hit"
+              href="/services/website-development/"
+              aria-label="Open Website development service"
+            ></a>
+            <div class="service-dim-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 42" fill="none">
+                <rect x="1" y="1" width="62" height="40" stroke="currentColor" stroke-width="1.5" />
+                <line x1="1" y1="11" x2="63" y2="11" stroke="currentColor" stroke-width="1.2" />
+                <circle cx="8" cy="6" r="1.5" fill="currentColor" />
+                <circle cx="14" cy="6" r="1.5" fill="currentColor" />
+                <rect x="9" y="18" width="22" height="15" stroke="currentColor" stroke-width="1.2" />
+                <line x1="37" y1="21" x2="55" y2="21" stroke="currentColor" stroke-width="1.2" />
+                <line x1="37" y1="27" x2="51" y2="27" stroke="currentColor" stroke-width="1.2" />
+                <line x1="37" y1="33" x2="46" y2="33" stroke="currentColor" stroke-width="1.2" />
+              </svg>
+            </div>
+            <p class="service-dim-index">01 / FULL-STACK WEB</p>
+            <h3 class="service-dim-title">
+              <a href="/services/website-development/">Website development</a>
+            </h3>
+            <p class="service-dim-lead">
+              Online stores, dashboards, and web apps. I write the frontend, APIs, and database, and
+              handle deployment myself.
+            </p>
+            <p class="service-dim-note">
+              The same full-stack setup I run daily on Boilabin.
+            </p>
+            <a class="service-dim-link" href="/services/website-development/">
+              View service <span aria-hidden="true">↗</span>
+            </a>
+          </article>
+
+          <article class="service-dim-item" data-service-item="1" data-active="false">
+            <a
+              class="service-dim-hit"
+              href="/services/native-windows-software/"
+              aria-label="Open Native Windows software service"
+            ></a>
+            <div class="service-dim-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none">
+                <rect x="2" y="2" width="19" height="19" stroke="currentColor" stroke-width="1.5" />
+                <rect x="27" y="2" width="19" height="19" stroke="currentColor" stroke-width="1.5" />
+                <rect x="2" y="27" width="19" height="19" stroke="currentColor" stroke-width="1.5" />
+                <rect x="27" y="27" width="19" height="19" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+            </div>
+            <p class="service-dim-index">02 / C# · .NET 8 · WINUI 3</p>
+            <h3 class="service-dim-title">
+              <a href="/services/native-windows-software/">Native Windows software</a>
+            </h3>
+            <p class="service-dim-lead">
+              Windows apps written in C#, .NET 8, and WinUI 3 for jobs that need local files or
+              system APIs.
+            </p>
+            <p class="service-dim-note">
+              Includes Windows Credential Manager token storage and an Inno Setup installer, as in
+              SoctuKit.
+            </p>
+            <a class="service-dim-link" href="/services/native-windows-software/">
+              View service <span aria-hidden="true">↗</span>
+            </a>
+          </article>
+
+          <article class="service-dim-item" data-service-item="2" data-active="false">
+            <a
+              class="service-dim-hit"
+              href="/services/custom-software-development/"
+              aria-label="Open Custom software service"
+            ></a>
+            <div class="service-dim-icon" aria-hidden="true">
+              <svg viewBox="0 0 60 44" fill="none">
+                <path d="M18 10L6 22L18 34" stroke="currentColor" stroke-width="1.5" />
+                <path d="M42 10L54 22L42 34" stroke="currentColor" stroke-width="1.5" />
+                <line x1="34" y1="6" x2="26" y2="38" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+            </div>
+            <p class="service-dim-index">03 / TOOLS &amp; AUTOMATION</p>
+            <h3 class="service-dim-title">
+              <a href="/services/custom-software-development/">Custom software</a>
+            </h3>
+            <p class="service-dim-lead">
+              Python bots, scrapers, and small tools for repetitive work your current software
+              leaves manual.
+            </p>
+            <p class="service-dim-note">
+              Plain error logs, atomic duplicate checks, and scheduled polling, as in UIU Discord Bot.
+            </p>
+            <a class="service-dim-link" href="/services/custom-software-development/">
+              View service <span aria-hidden="true">↗</span>
+            </a>
+          </article>
+        </div>
+
+        <div class="service-dim-pager" aria-hidden="true">
+          <span data-service-count>01 / 03</span>
+          <i></i>
+          <a href="/services/">All services ↗</a>
+        </div>
+
+        <div class="service-spotlight" data-service-spotlight data-active="false">
+          <div class="service-spotlight-frame" aria-hidden="true">
+            <div class="service-spotlight-cross">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="service-spotlight-rect">
+              <i data-line="top"></i>
+              <i data-line="right"></i>
+              <i data-line="bottom"></i>
+              <i data-line="left"></i>
+            </div>
+          </div>
+          <div class="service-spotlight-inner">
+            <div class="service-spotlight-main">
+              <p class="service-spotlight-eyebrow">LAB / IN PROGRESS</p>
+              <a class="service-spotlight-link" href="/lab/salty-potato-ai/">
+                <span class="service-spotlight-word">SALTY STEAK</span>
+                <span class="service-spotlight-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 80 60" fill="none">
+                    <path
+                      d="M16 1C8 8 4 18 4 30c0 12 4 22 12 29M64 1c8 7 12 17 12 29 0 12-4 22-12 29"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                    />
+                    <path
+                      d="M27 43L52 18M34 18H52V36"
+                      stroke="currentColor"
+                      stroke-width="4"
+                    />
+                  </svg>
+                </span>
+              </a>
+              <div class="service-spotlight-copy">
+                <p>
+                  A Windows AI workspace that stays on your own machine, even when you switch models.
+                </p>
+                <div class="service-spotlight-side">
+                  <p>Chats, files, and checkpoints stay local.</p>
+                  <a href="/services/">All services <span aria-hidden="true">↗</span></a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="service-dim-stops" aria-hidden="true">
+        <div data-service-stop="0"></div>
+        <div data-service-stop="1"></div>
+        <div data-service-stop="2"></div>
+        <div data-service-stop="spotlight"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="home-contact" aria-labelledby="home-contact-title">
+    <div class="home-contact-sticky">
+      <div class="home-contact-stage">
+        <div class="home-contact-copy">
+          <a class="home-contact-invitation" href="/contact/" aria-label="Send me a message">
+            <h2 class="home-contact-title" id="home-contact-title">
+              <span class="home-contact-line"><span>Send me </span></span>
+              <span class="home-contact-line home-contact-line-outline"><span>a message</span></span>
+            </h2>
+            <span class="home-contact-action" aria-hidden="true">
+              <span class="home-contact-arrow">&nearr;</span>
+            </span>
+          </a>
+        </div>
+
+        <figure class="home-contact-visual" aria-hidden="true">
+          <video
+            class="home-contact-motion"
+            data-contact-video
+            width="800"
+            height="800"
+            poster="/media/contact/working-contact-poster.webp"
+            loop
+            muted
+            playsinline
+            preload="none"
+            aria-hidden="true"
+          >
+            <source src="/media/contact/working-contact-loop.webm" type="video/webm" />
+            <source src="/media/contact/working-contact-loop.mp4" type="video/mp4" />
+          </video>
+          <img
+            class="home-contact-poster"
+            src="/media/contact/working-contact-poster.webp"
+            width="800"
+            height="800"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+          />
+          <noscript>
+            <img
+              src="/media/contact/working-contact-poster.webp"
+              width="800"
+              height="800"
+              alt=""
+              loading="lazy"
+            />
+          </noscript>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import '../scripts/reference-opening-locked';
+    import '../scripts/home-state';
+    import '../scripts/material-color-picker';
+    import '../scripts/light-chapters';
+    import '../scripts/contact-invitation';
+  </script>
+</BaseLayout>

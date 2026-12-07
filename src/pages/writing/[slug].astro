@@ -1,0 +1,165 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PageHero from '../../components/PageHero.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { articleSchema, breadcrumbSchema } from '../../lib/schema';
+
+interface Props {
+  article: CollectionEntry<'articles'>;
+}
+
+export async function getStaticPaths() {
+  const articles = await getCollection('articles', ({ data }) => !data.draft);
+  return articles.map((article) => ({
+    params: { slug: article.id },
+    props: { article },
+  }));
+}
+
+const { article } = Astro.props;
+const { Content } = await render(article);
+const route = `/writing/${article.id}/`;
+const breadcrumbs = [
+  { label: 'Home', href: '/' },
+  { label: 'Writing', href: '/writing/' },
+  { label: article.data.title },
+];
+
+const relatedMap: Record<string, { route: string; name: string; image: string; alt: string }> = {
+  'salty-potato-ai': {
+    route: '/lab/salty-potato-ai/',
+    name: 'Salty Steak',
+    image: '/media/og/salty-steak.jpg',
+    alt: 'Salty Steak local AI workspace preview card',
+  },
+  'uiu-discord-bot': {
+    route: '/work/uiu-discord-bot/',
+    name: 'UIU Discord Bot',
+    image: '/media/og/uiu-discord-bot.jpg',
+    alt: 'UIU Discord Bot Python automation preview card',
+  },
+  boilabin: {
+    route: '/work/boilabin/',
+    name: 'Boilabin',
+    image: '/media/og/boilabin.jpg',
+    alt: 'Boilabin ecommerce marketplace preview card',
+  },
+  soctukit: {
+    route: '/work/soctukit/',
+    name: 'SoctuKit',
+    image: '/media/og/soctukit.jpg',
+    alt: 'SoctuKit native Windows app preview card',
+  },
+};
+
+const related = article.data.relatedProject ? relatedMap[article.data.relatedProject] : undefined;
+const shareImage = related?.image ?? '/media/og/default.png';
+const wordCount = article.body
+  ? article.body.trim().split(/\s+/).filter(Boolean).length
+  : undefined;
+const updatedAt = article.data.updatedAt ?? article.data.publishedAt;
+
+const formatter = new Intl.DateTimeFormat('en', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const seoTitles: Record<string, string> = {
+  'what-a-university-notice-bot-needs-to-get-right':
+    'UIU Discord Notice Bot Without Duplicates | MD Anik Hasan',
+  'why-build-a-language-model-from-scratch':
+    'Building a 95M Language Model From Scratch | MD Anik Hasan',
+};
+const pageTitle = seoTitles[article.id] ?? `${article.data.title} | MD Anik Hasan`;
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={article.data.description}
+  canonicalPath={route}
+  type="article"
+  shareImage={shareImage}
+  shareImageAlt={related?.alt ?? `${article.data.title} by MD Anik Hasan`}
+  articleMeta={{
+    publishedTime: article.data.publishedAt.toISOString(),
+    modifiedTime: updatedAt.toISOString(),
+    tags: article.data.topics,
+  }}
+  schema={[
+    breadcrumbSchema(breadcrumbs),
+    articleSchema({
+      title: article.data.title,
+      description: article.data.description,
+      route,
+      publishedAt: article.data.publishedAt,
+      updatedAt,
+      topics: article.data.topics,
+      image: shareImage,
+      ...(wordCount ? { wordCount } : {}),
+      ...(related ? { aboutRoute: related.route, aboutName: related.name } : {}),
+    }),
+  ]}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow="Field notes"
+    title={article.data.title}
+    intro={article.data.description}
+    showGauge={false}
+    meta={[
+      `Published ${formatter.format(article.data.publishedAt)}`,
+      ...(article.data.updatedAt ? [`Updated ${formatter.format(article.data.updatedAt)}`] : []),
+      ...article.data.topics,
+    ]}
+  />
+
+  <div class="content-layout article-layout">
+    <aside class="content-rail" aria-label="Author and related project">
+      <div>
+        <p class="rail-label">Author</p>
+        <p><a href="/about/" rel="author">MD Anik Hasan</a></p>
+      </div>
+      <div>
+        <p class="rail-label">Updated</p>
+        <p>
+          <time datetime={updatedAt.toISOString().slice(0, 10)}>{formatter.format(updatedAt)}</time>
+        </p>
+      </div>
+      {
+        related && (
+          <div>
+            <p class="rail-label">Related project</p>
+            <p>
+              <a href={related.route}>
+                {related.name} <span aria-hidden="true">↗</span>
+              </a>
+            </p>
+          </div>
+        )
+      }
+      <a href="/writing/">All writing <span aria-hidden="true">↗</span></a>
+    </aside>
+    <article class="prose">
+      <Content />
+    </article>
+  </div>
+
+  <section class="article-next" aria-labelledby="article-next-title">
+    <h2 id="article-next-title">Want to see the project?</h2>
+    <p>
+      {
+        related ? (
+          <a href={related.route}>
+            Open the {related.name} case study <span aria-hidden="true">↗</span>
+          </a>
+        ) : (
+          <a href="/work/">
+            Browse verified work <span aria-hidden="true">↗</span>
+          </a>
+        )
+      }
+    </p>
+  </section>
+</BaseLayout>

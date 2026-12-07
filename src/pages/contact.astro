@@ -1,0 +1,48 @@
+---
+import { SITE } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema, contactPageSchema } from '../lib/schema';
+---
+
+<BaseLayout
+  title="Contact MD Anik Hasan | Web & Software Developer"
+  description="Contact MD Anik Hasan by email or Discord for website development, custom software, Windows apps, or technical questions."
+  hasBengali
+  schema={[
+    breadcrumbSchema([{ label: 'Home', href: '/' }, { label: 'Contact' }]),
+    contactPageSchema(),
+  ]}
+>
+  <section class="contact-composition" aria-labelledby="contact-title">
+    <h1 id="contact-title">Say hello.</h1>
+    <div class="contact-conversations">
+      <div class="contact-note">
+        <p lang="bn">
+          কোনো কাজের ভাবনা, প্রশ্ন, কিংবা এমনিতেই কথা বলতে চাইলে মেসেজ দিতে পারেন।
+        </p>
+        <p>
+          Whether you have a rough project idea, a technical question, or just want to say hello,
+          email works best. I reply to messages from Bangladesh and abroad.
+        </p>
+        <a class="contact-destination" href={`mailto:${SITE.email}`}>
+          <span>Email<small>{SITE.email}</small></span>
+          <i aria-hidden="true">&nearr;</i>
+        </a>
+      </div>
+      <div class="contact-note">
+        <p>Prefer Discord? I'm there too.</p>
+        <a class="contact-destination" href={SITE.discord} rel="me">
+          <span>Discord<small>Open my profile</small></span>
+          <i aria-hidden="true">&nearr;</i>
+        </a>
+      </div>
+      <nav class="contact-other-routes" aria-label="More ways to get involved">
+        <a href="/hire/">Have a project in mind <span aria-hidden="true">&nearr;</span></a>
+        <a href="/open-source/">Open-source work <span aria-hidden="true">&nearr;</span></a>
+        <a href="/boilabin/seller-interest/">
+          Boilabin seller inquiries <span aria-hidden="true">&nearr;</span>
+        </a>
+      </nav>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,39 @@
+---
+title: "Why I'm building a language model from scratch"
+description: "Inside Salty Steak's 95M-parameter decoder Transformer, training loop, native GGUF runtime, and approval-gated Windows desktop harness."
+publishedAt: 2026-07-27
+updatedAt: 2026-12-07
+topics:
+  - AI from scratch
+  - Learning
+  - Salty Steak
+relatedProject: salty-potato-ai
+draft: false
+---
+
+Calling a hosted language model over an API takes a handful of lines. That works when you only need text generation inside an app, except it hides every piece of the system behind one endpoint. I started [Salty Steak](/lab/salty-potato-ai/) so the tokenizer, model code, training loop, saved checkpoints, local inference runtime, and Windows interface all live in one codebase on my own machine.
+
+## The 95M from-scratch Transformer
+
+Inside `app/backend/versions/`, the trainable model (`SaltyPotato`) is a dense decoder-only Transformer with 95,177,472 parameters:
+
+- 12 layers, 768 hidden size, and 2,304 feed-forward width
+- Grouped-query attention (12 query heads, 4 key/value heads)
+- RMSNorm, tied input/output embeddings, and gradient checkpointing
+- Rotary positional embeddings (RoPE) configured for an 8,192-token context limit
+
+Because RoPE has no learned checkpoint tensor, saved weights can load with a larger rotary table after an explicit compatibility check. For cached decoding, I replaced per-token `torch.cat` growth with a fixed-capacity `GrowableKVCache` allocated once up front, advancing a length cursor instead of copying the entire history on every layer for every generated token.
+
+## Tokenizer, checkpoints, and recovery
+
+Tokenization uses a 16,384-token SentencePiece model whose SHA-256 hash is checked on load. Training, evaluation, and inference share one canonical chat-template policy (`salty-role-control-v1`) so system-message formatting does not drift between steps.
+
+Completed checkpoints save atomically in SafeTensors format and load inside an isolated worker running the project's private `.venv` Python interpreter. The PyTorch CUDA training loop (`app/backend/training/engine.py`) runs in `bf16` with a cosine learning-rate schedule, warmup, gradient clipping, periodic validation, and a single replaceable recovery state saved every 50 steps so an interrupted run can resume cleanly.
+
+## Practical local models and safety rails beside it
+
+Training a 95M model teaches me the stack from first principles, though it will not replace a large model for daily work. In the same workspace, I also run local GGUF models through an in-process native inference engine (no external CLI or localhost model server required), train PyTorch low-rank identity LoRA adapters against the engine's exact hidden states and export them back to GGUF, and work on a Bonsai 27B-class runtime and fine-tuning track for daily local use. Local image generation (`Steak Gen 1 ScaledFP8`) runs in a separate isolated worker process so it stays out of the long-lived chat backend.
+
+The Windows app wraps a React and Vite frontend inside a `.NET 8` desktop host (`WebView2` plus `pythonnet`), paired with dedicated `.NET` hosts for browser automation and Windows UI Automation. Every tool request passes through a policy and approval broker split across five risk tiers: read, local write, destructive, external send, and financial. External sends and financial actions always block for confirmation, and each approval ticket hashes a SHA-256 fingerprint of the exact capability, redacted arguments, task ID, and node ID with a 5-minute expiry. Approving one message cannot authorize a different recipient or a later task.
+
+This is still an active personal project, not a benchmark race, so I leave leaderboard claims and release dates off the page. Keeping everything inspectable on disk turned language models from a black box into ordinary files and processes I can test and debug directly.

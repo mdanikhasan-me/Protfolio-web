@@ -1,0 +1,41 @@
+---
+title: "How my UIU Discord notice bot avoids duplicate posts"
+description: "Inside UIU Bot's 5-minute notice poller, atomic seen-link state, and student slash commands built with Python and discord.py."
+publishedAt: 2026-07-27
+updatedAt: 2026-12-07
+topics:
+  - Python automation
+  - Discord bots
+  - UIU
+relatedProject: uiu-discord-bot
+draft: false
+---
+
+I built [UIU Discord Bot](/work/uiu-discord-bot/) because refreshing UIU's notice page during registration and exam weeks gets tedious when students already sit in Discord asking about deadlines. The bot is written in Python with `discord.py`, `requests`, `BeautifulSoup`, and `aiohttp`, and reads only public university pages. It never logs into UCAM or asks for student passwords.
+
+## Fetching notices safely
+
+A background loop polls `uiu.ac.bd/notice/` every 5 minutes by default (configurable up to once a day via environment variables). The blocking HTTP request runs inside `asyncio.to_thread` with a 5-second connect timeout and a 15-second read timeout so it never stalls the Discord event loop.
+
+Responses stay cached in memory for 120 seconds behind an `asyncio.Lock`. If several students run `/notices` at once, they share the cached result instead of hitting the university server repeatedly. Before keeping any entry, the parser resolves relative URLs, checks that the link uses `https://` on a `uiu.ac.bd` host, and trims the batch to the latest 5 notices.
+
+## Stopping duplicate posts
+
+The easiest way to get a notice bot muted is posting the same announcement over and over after a crash or bad JSON write. Each Discord server gets its own record in `data/notices_memory.json`: one `notice_channel_id` and a capped list of the last 200 `seen_notices` URLs.
+
+State updates write to a `.tmp` file first, call `flush()` and `os.fsync()`, and swap over the real file with `os.replace()`. On read, every server ID, channel ID, and URL is validated. If the file is corrupted or unreadable, the store raises `NoticeStoreError` and skips that scheduled cycle instead of wiping history and flooding every channel with old posts.
+
+Unseen notices go out oldest-first (`reversed(latest)`). A link gets appended to `delivered_links` only after `channel.send()` succeeds. If Discord returns `Forbidden` or an HTTP error mid-batch, the loop stops for that server so failed items are not marked as delivered.
+
+## Other commands in the bot
+
+Notice delivery sits beside a few small student utilities loaded as separate `discord.py` extensions:
+
+- `/notices` shows the latest 3 public notices on demand, with a per-user cooldown.
+- `/setup` and `/stop_notices` let server administrators pick or pause the delivery channel.
+- `/calendar` returns a manually verified date snapshot for the current undergraduate trimester with a link back to the official UIU calendar page.
+- `/cgpa` computes semester GPA, retake replacements, and both portal and transcript CGPA using UIU's 4.00 grading scale and Python `Decimal` math (up to 80 course rows, nothing stored).
+- `/summary` replies privately for pasted text or a UTF-8 `.txt`, `.md`, or `.csv` attachment up to 128 KB. By default it runs a local extractive summarizer in memory; text goes to Groq only when you explicitly set `use_ai` to true.
+- `/poll` builds a 2-to-10-option reaction poll after checking for duplicate choices and length limits.
+
+Core grading, notice storage, summarization, and Discord UI helpers all have unit tests in the repo. I do not collect server or user counts. If you need a similar scraper, bot, or scheduled utility, see my [custom software page](/services/custom-software-development/).

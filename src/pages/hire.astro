@@ -1,0 +1,169 @@
+---
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import PageHero from '../components/PageHero.astro';
+import { SITE } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema, type FaqItem } from '../lib/schema';
+
+const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Start a project' }];
+
+const tracks = [
+  {
+    key: 'website',
+    title: 'Websites and ecommerce',
+    summary: 'Business sites, web apps, online stores, backend APIs, databases, and technical SEO.',
+    href: '/services/website-development/',
+    subject: 'Website Development Project Inquiry',
+  },
+  {
+    key: 'software',
+    title: 'Custom software and automation',
+    summary: 'Python scrapers, Discord bots, internal admin dashboards, and API scripts.',
+    href: '/services/custom-software-development/',
+    subject: 'Custom Software & Automation Inquiry',
+  },
+  {
+    key: 'windows',
+    title: 'Native Windows software',
+    summary: 'C#, .NET 8, and WinUI 3 desktop apps with MVVM, xUnit tests, and packaged installers.',
+    href: '/services/native-windows-software/',
+    subject: 'Native Windows Software Inquiry',
+  },
+] as const;
+
+const faqs: FaqItem[] = [
+  {
+    question: 'Do you take projects from outside Bangladesh?',
+    answer:
+      'Yes. I work with clients locally in Bangladesh and remotely anywhere else over email, Discord, and short written check-ins.',
+  },
+  {
+    question: 'How fast do you reply?',
+    answer:
+      'I read every email and Discord message myself and usually reply in one to two business days.',
+  },
+  {
+    question: 'Do I need a full spec before writing?',
+    answer:
+      'No. A few lines about what you want built, any existing links or spreadsheets, and your rough deadline are enough to start.',
+  },
+];
+---
+
+<BaseLayout
+  title="Hire MD Anik Hasan: Start a Project | Bangladesh"
+  description="Start a website, custom software, or native Windows app project with MD Anik Hasan. See what to include in your first note."
+  schema={breadcrumbSchema(breadcrumbs)}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow="Start a project · Remote worldwide"
+    title="What do you want to build?"
+    intro="Keep the first message short. Pick a track below or write directly about what it should do, what you have now, and when you need it."
+    showGauge={false}
+  />
+
+  <section aria-labelledby="track-heading">
+    <h2 id="track-heading" class="sr-only">Choose a service focus</h2>
+    <ul class="intake-guide">
+      {
+        tracks.map((track) => (
+          <li class="intake-card" data-service-option={track.key} data-subject={track.subject}>
+            <p class="rail-label">{track.key}</p>
+            <h3>{track.title}</h3>
+            <p>{track.summary}</p>
+            <div class="actions">
+              <a
+                class="action"
+                href={`mailto:${SITE.email}?subject=${encodeURIComponent(track.subject)}`}
+              >
+                Email about this
+              </a>
+              <a class="text-link" href={track.href}>
+                Details <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <div class="content-layout">
+    <aside class="content-rail" aria-label="Direct contact">
+      <div>
+        <p class="rail-label">Direct email</p>
+        <p>
+          <a data-primary-mailto href={`mailto:${SITE.email}?subject=Project%20Inquiry`}>
+            {SITE.email}
+          </a>
+        </p>
+      </div>
+      <div>
+        <p class="rail-label">Discord</p>
+        <p>
+          <a href={SITE.discord} rel="me">
+            Open profile <span aria-hidden="true">↗</span>
+          </a>
+        </p>
+      </div>
+      <div>
+        <p class="rail-label">Availability</p>
+        <p>Bangladesh &amp; remote worldwide</p>
+      </div>
+    </aside>
+
+    <article class="prose">
+      <h2 id="intake-title">What to include in your first message</h2>
+      <ol>
+        <li>What you want it to do and who will use it.</li>
+        <li>What already exists, such as a live site, spreadsheet, screenshots, or manual steps.</li>
+        <li>Main pages, external APIs, or privacy limits to plan around.</li>
+        <li>Your target date, or say if the schedule is flexible.</li>
+        <li>A budget range if you have one. Leave it out if you are still figuring it out.</li>
+      </ol>
+
+      <div class="actions">
+        <a
+          class="action action-primary"
+          data-primary-mailto
+          href={`mailto:${SITE.email}?subject=Project%20Inquiry`}
+        >
+          Send email to {SITE.email}
+        </a>
+        <a class="action" href="/contact/">Contact page</a>
+      </div>
+
+      <section class="faq-block" aria-labelledby="hire-faq-heading">
+        <h2 id="hire-faq-heading">Frequently asked questions</h2>
+        <dl class="faq-list">
+          {
+            faqs.map((item) => (
+              <div class="faq-item">
+                <dt>{item.question}</dt>
+                <dd>{item.answer}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+    </article>
+  </div>
+
+  <script>
+    const param = new URLSearchParams(window.location.search).get('service')?.toLowerCase();
+    if (param) {
+      const match = document.querySelector<HTMLElement>(`[data-service-option="${CSS.escape(param)}"]`);
+      if (match) {
+        match.dataset.selected = 'true';
+        const subject = match.dataset.subject;
+        if (subject) {
+          document.querySelectorAll<HTMLAnchorElement>('[data-primary-mailto]').forEach((link) => {
+            const base = link.href.split('?')[0];
+            link.href = `${base}?subject=${encodeURIComponent(subject)}`;
+          });
+        }
+      }
+    }
+  </script>
+</BaseLayout>

@@ -1,0 +1,35 @@
+---
+import {
+  ANIK_GLYPH_BASELINE,
+  ANIK_GLYPH_SCALE,
+  ANIK_PATH_A,
+  ANIK_PATH_I,
+  ANIK_PATH_K,
+  ANIK_PATH_N,
+  ANIK_VIEWBOX_HEIGHT,
+  ANIK_VIEWBOX_WIDTH,
+} from '../lib/anik-glyphs';
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<svg
+  class={className}
+  viewBox={`0 0 ${ANIK_VIEWBOX_WIDTH} ${ANIK_VIEWBOX_HEIGHT}`}
+  aria-hidden="true"
+>
+  <path fill-rule="evenodd" d={ANIK_PATH_A}></path>
+  <g transform={`translate(238.794 ${ANIK_GLYPH_BASELINE}) scale(${ANIK_GLYPH_SCALE} -${ANIK_GLYPH_SCALE})`}>
+    <path d={ANIK_PATH_N}></path>
+  </g>
+  <g transform={`translate(476.005 ${ANIK_GLYPH_BASELINE}) scale(${ANIK_GLYPH_SCALE} -${ANIK_GLYPH_SCALE})`}>
+    <path d={ANIK_PATH_I}></path>
+  </g>
+  <g transform={`translate(548.098 ${ANIK_GLYPH_BASELINE}) scale(${ANIK_GLYPH_SCALE} -${ANIK_GLYPH_SCALE})`}>
+    <path d={ANIK_PATH_K}></path>
+  </g>
+</svg>

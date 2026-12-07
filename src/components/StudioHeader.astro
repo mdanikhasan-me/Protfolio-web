@@ -1,0 +1,107 @@
+---
+import AnikWordmark from './AnikWordmark.astro';
+import { SITE, SOCIAL_PROFILES } from '../config/site';
+
+const links = [
+  ['Writing', '/writing/'],
+  ['Work', '/work/'],
+  ['About', '/about/'],
+  ['Services', '/services/'],
+] as const;
+
+const current = Astro.url.pathname;
+const isWorkActive = current.startsWith('/work/') || current.startsWith('/lab/');
+---
+
+<header class="studio-header">
+  <a class="studio-wordmark" href="/" aria-label={`${SITE.name}, home`}>
+    <AnikWordmark />
+  </a>
+
+  <nav class="studio-desktop-nav" aria-label="Primary navigation">
+    {
+      links.map(([label, href]) => {
+        const active = href === '/work/' ? isWorkActive : current.startsWith(href);
+        return (
+          <a href={href} aria-current={active ? 'page' : undefined}>
+            {label}
+          </a>
+        );
+      })
+    }
+  </nav>
+
+  <div class="studio-header-actions">
+    <a
+      class="studio-contact"
+      href="/contact/"
+      aria-current={current.startsWith('/contact/') ? 'page' : undefined}
+    >
+      <span class="contact-label-track">
+        <span class="contact-label">Contact <span aria-hidden="true">&nearr;</span></span>
+        <span class="contact-label-hover" aria-hidden="true">Contact &nearr;</span>
+      </span>
+    </a>
+
+    <button
+      type="button"
+      class="sound-toggle"
+      data-sound-toggle
+      data-muted="true"
+      aria-pressed="false"
+      aria-label="Enable ambient sound"
+      title="Toggle ambient sound"
+    >
+      <span class="sound-bar" aria-hidden="true"></span>
+      <span class="sound-bar" aria-hidden="true"></span>
+      <span class="sound-bar" aria-hidden="true"></span>
+    </button>
+
+    <details class="studio-mobile-menu">
+      <summary aria-label="Toggle navigation menu">Menu</summary>
+      <div class="studio-mobile-drawer">
+        <nav aria-label="Mobile navigation">
+          <a href="/">Top</a>
+          <a href="/writing/" aria-current={current.startsWith('/writing/') ? 'page' : undefined}>Writing</a>
+          <a href="/work/" aria-current={isWorkActive ? 'page' : undefined}>Work</a>
+          <a href="/about/" aria-current={current.startsWith('/about/') ? 'page' : undefined}>About</a>
+          <a href="/services/" aria-current={current.startsWith('/services/') ? 'page' : undefined}>Services</a>
+          <a href="/resume/" aria-current={current.startsWith('/resume/') ? 'page' : undefined}>Résumé</a>
+          <a href="/now/" aria-current={current.startsWith('/now/') ? 'page' : undefined}>Now</a>
+          <a href="/search/" aria-current={current.startsWith('/search/') ? 'page' : undefined}>Search</a>
+          <a href="/contact/" aria-current={current.startsWith('/contact/') ? 'page' : undefined}>Contact</a>
+        </nav>
+        <div class="studio-mobile-social" role="group" aria-label="Social links">
+          {
+            SOCIAL_PROFILES.slice(0, 4).map((profile) => (
+              <a href={profile.href} rel="me">
+                {profile.label}
+              </a>
+            ))
+          }
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<script>
+  document.querySelectorAll<HTMLDetailsElement>('.studio-mobile-menu').forEach((menu) => {
+    menu.addEventListener('toggle', () => {
+      document.body.classList.toggle('nav-open', menu.open);
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        document.body.classList.remove('nav-open');
+        menu.querySelector<HTMLElement>('summary')?.focus();
+      }
+    });
+    menu.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        menu.open = false;
+        document.body.classList.remove('nav-open');
+      });
+    });
+  });
+</script>

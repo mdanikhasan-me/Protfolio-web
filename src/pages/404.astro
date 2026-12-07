@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="404 Page Not Found | MD Anik Hasan"
+  description="The requested page could not be found on www.mdanikhasan.com."
+  noindex={true}
+  omitCanonical={true}
+>
+  <section class="ascii-404-wrap" aria-labelledby="not-found-title">
+    <div class="plain-hero">
+      <p class="eyebrow">404</p>
+      <h1 id="not-found-title">Page not found.</h1>
+      <p class="lede">
+        That link may have moved or has a typo. Go back home, check my projects, or search the site.
+      </p>
+      <div class="actions">
+        <a class="action action-primary" href="/">Go home</a>
+        <a class="action" href="/work/">Browse work</a>
+        <a class="action" href="/services/">Services</a>
+        <a class="action" href="/writing/">Writing</a>
+        <a class="action" href="/search/">Search</a>
+        <a class="text-link" href="/contact/">Contact <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+
+    <canvas
+      class="ascii-404-canvas"
+      data-ascii-404
+      aria-label="Rotating 3D ASCII monogram A"
+      role="img"
+    ></canvas>
+  </section>
+
+  <script>
+    import { mountAscii404 } from '../scripts/ascii-404';
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-ascii-404]');
+    if (canvas) mountAscii404(canvas);
+  </script>
+</BaseLayout>

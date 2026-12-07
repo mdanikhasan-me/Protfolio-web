@@ -1,0 +1,49 @@
+---
+title: UIU Discord Bot
+description: "Posts new UIU notices to Discord, so students don't have to keep checking the notice board."
+workshop: Automation Station
+route: /work/uiu-discord-bot/
+status: Built
+role: Builder
+kind: Automation
+technologies:
+  - Python
+  - discord.py
+  - BeautifulSoup
+  - requests
+  - aiohttp
+publicRepository: https://github.com/mdanikhasan-me/UIU-Discord_Bot
+featured: true
+schemaType: SoftwareApplication
+order: 4
+draft: false
+updatedAt: 2026-12-07
+firstRecordedAt: 2025-11-09
+---
+
+## What the bot does
+
+UIU posts updates on a public notice board (`uiu.ac.bd/notice/`), so students end up refreshing the site repeatedly during registration and exam weeks. This bot checks that board every 5 minutes by default, caches responses for 120 seconds behind an async lock, verifies that every resolved link stays on `https://` under `uiu.ac.bd`, and posts new notices into a Discord channel chosen by server admins.
+
+Each server keeps its own channel ID and up to 200 seen notice URLs inside `data/notices_memory.json`. State updates write atomically (`.tmp`, `flush`, `os.fsync`, `os.replace`). If the file is corrupted, the bot raises `NoticeStoreError` and skips delivery instead of overwriting history or reposting old notices. Unseen links send oldest-first and are recorded only after Discord accepts the message.
+
+Alongside notice delivery, it loads slash commands for student utilities:
+
+- `/notices` for the latest 3 public notices on demand
+- `/setup` and `/stop_notices` for admin-only channel setup
+- `/calendar` for a verified date snapshot of the current undergraduate trimester
+- `/cgpa` for private GPA, retake replacement, and portal/transcript CGPA math using UIU's 4.00 grade scale and `Decimal` precision (up to 80 courses, nothing saved)
+- `/summary` for private ephemeral summaries of pasted text or a UTF-8 `.txt`, `.md`, or `.csv` attachment up to 128 KB (runs a local extractive summarizer in memory by default; sends text to Groq only when `use_ai` is turned on)
+- `/poll` for validated 2-to-10-option reaction polls
+
+## Technical details and scope
+
+The bot runs on Python with `discord.py` 2.5+, `requests`, `BeautifulSoup`, and `aiohttp`, with unit tests covering grading math, notice storage, summarization, and Discord UI components.
+
+It is an independent student project with no official tie to UIU. It reads public pages only, never logs into UCAM, and never asks for your university password.
+
+[Read how the notice poller and deduplication work](/writing/what-a-university-notice-bot-needs-to-get-right/)
+
+[View the public repository](https://github.com/mdanikhasan-me/UIU-Discord_Bot)
+
+[Discuss an automation project](/hire/?service=software)

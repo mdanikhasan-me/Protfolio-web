@@ -1,0 +1,211 @@
+---
+import { SITE } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema, profilePageSchema } from '../lib/schema';
+---
+
+<BaseLayout
+  title="Résumé | MD Anik Hasan, Full-Stack & Windows Developer"
+  description="MD Anik Hasan's résumé: founding Boilabin, full-stack web engineering, native Windows apps (C#, .NET 8, WinUI 3), Python automation, and motion graphics."
+  schema={[
+    breadcrumbSchema([{ label: 'Home', href: '/' }, { label: 'Résumé' }]),
+    profilePageSchema('/resume/', 'Résumé of MD Anik Hasan'),
+  ]}
+>
+  <article class="resume-sheet">
+    <header>
+      <p class="eyebrow">Résumé</p>
+      <h1>{SITE.name}</h1>
+      <p class="role">Full-stack developer and founder of Boilabin</p>
+      <p class="location">{SITE.location}</p>
+      <nav aria-label="Professional contact details">
+        <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+        <a href={SITE.github} rel="me">GitHub</a>
+        <a href={SITE.linkedin} rel="me">LinkedIn</a>
+        <a href="/work/">Case studies</a>
+      </nav>
+    </header>
+
+    <section aria-labelledby="experience">
+      <h2 id="experience">Experience</h2>
+      <div>
+        <h3>Founder and developer · <a href="/work/boilabin/">Boilabin</a></h3>
+        <p class="detail">Online marketplace in Bangladesh · Current</p>
+        <p>
+          Founded Boilabin and built the storefront, backend, and database. I still handle day-to-day
+          operations through internal admin pages I wrote for product listings, customer accounts,
+          and orders.
+        </p>
+        <h3>Motion graphics designer</h3>
+        <p>Spent 1.5 years designing motion graphics before moving to software full time.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="projects">
+      <h2 id="projects">Selected projects</h2>
+      <div>
+        <h3><a href="/lab/salty-potato-ai/">Salty Steak</a></h3>
+        <p class="detail">Windows AI harness · In development</p>
+        <p>
+          Local Windows AI desktop harness pairing a 95M-parameter from-scratch decoder Transformer
+          (PyTorch, RoPE, GQA, SafeTensors) with an in-process GGUF runtime, Bonsai 27B-class
+          experiments, and a blocking approval broker inside a .NET 8 and WebView2 host.
+        </p>
+        <h3><a href="/work/soctukit/">SoctuKit</a></h3>
+        <p>
+          Windows app written in C#, .NET 8, and WinUI 3 for scheduled posts and user-directed
+          account actions. Tokens stay in Windows Credential Manager, core logic is tested with
+          xUnit, and releases ship through Inno Setup.
+        </p>
+        <h3><a href="/work/uiu-discord-bot/">UIU Discord Bot</a></h3>
+        <p>
+          Python and discord.py bot that polls United International University's public notice board
+          every 5 minutes with atomic seen-link storage so notices never double-post. Also includes
+          trimester calendar lookups, private local text summaries (.txt, .md, .csv, or pasted
+          text), reaction polls, and a UIU CGPA calculator.
+        </p>
+      </div>
+    </section>
+
+    <section aria-labelledby="skills">
+      <h2 id="skills">Skills</h2>
+      <dl>
+        <dt>Web development</dt>
+        <dd>Next.js, Astro, React, TypeScript, Tailwind CSS, Prisma, PostgreSQL, WebGL2, and deployment</dd>
+        <dt>Windows development</dt>
+        <dd>C#, .NET 8, WinUI 3, WebView2, Windows App SDK, XAML, and MVVM</dd>
+        <dt>Automation &amp; AI</dt>
+        <dd>Python, PyTorch, discord.py, SentencePiece, SafeTensors, and scheduled scraping</dd>
+        <dt>Design</dt>
+        <dd>Motion graphics</dd>
+      </dl>
+    </section>
+
+    <section aria-labelledby="education">
+      <h2 id="education">Education</h2>
+      <div>
+        <h3>BSc in Computer Science and Engineering</h3>
+        <p>In progress</p>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .resume-sheet {
+    margin-inline: auto;
+    max-width: 60rem;
+    padding-block: clamp(9.5rem, 15vw, 13.5rem) clamp(4rem, 8vw, 7rem);
+  }
+  .resume-sheet h1 {
+    font-size: clamp(2.7rem, 6.2vw, 4.8rem);
+    margin: 0;
+  }
+  .role {
+    color: #e6e8ef;
+    font-size: clamp(1.1rem, 2vw, 1.45rem);
+    margin-block: 0.6rem 0.25rem;
+  }
+  .location,
+  .detail {
+    color: #a6a9b3;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    gap: 0.5rem 1.5rem;
+    margin-block: 1.25rem 2.75rem;
+  }
+  section {
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
+    padding: 1.75rem 0;
+  }
+  section h2 {
+    color: #aeb1bc;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+    margin: 0;
+    padding-top: 0.25rem;
+    text-transform: uppercase;
+  }
+  section h3 {
+    font-size: 1.2rem;
+    margin: 0;
+  }
+  section p {
+    color: #d4d6dd;
+    line-height: 1.65;
+    margin: 0.5rem 0 0;
+  }
+  p + h3 {
+    margin-top: 1.6rem;
+  }
+  dl,
+  dd {
+    margin: 0;
+  }
+  dt {
+    color: #fff;
+    font-weight: 600;
+  }
+  dd {
+    color: #d4d6dd;
+    margin-top: 0.2rem;
+  }
+  dd + dt {
+    margin-top: 0.9rem;
+  }
+  @media (max-width: 640px) {
+    section {
+      gap: 1rem;
+      grid-template-columns: 1fr;
+    }
+  }
+  @media print {
+    :global(html),
+    :global(body) {
+      background: #fff !important;
+      color: #000 !important;
+    }
+    :global(.studio-header),
+    :global(.interior-background),
+    :global(.site-footer),
+    :global(.footer-ending),
+    :global(.skip-link) {
+      display: none !important;
+    }
+    .resume-sheet {
+      color: #000;
+      padding: 0;
+    }
+    section {
+      border-top-color: #333;
+      padding-block: 0.65rem;
+    }
+    section h2,
+    section p,
+    .role,
+    .location,
+    .detail,
+    dt,
+    dd {
+      color: #000;
+    }
+    h2,
+    h3,
+    dt {
+      break-after: avoid;
+    }
+    nav {
+      margin-bottom: 1rem;
+    }
+  }
+</style>

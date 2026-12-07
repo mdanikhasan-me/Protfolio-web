@@ -1,0 +1,127 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { breadcrumbSchema, collectionPageSchema } from '../../lib/schema';
+
+const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const mediaMeta: Record<string, { base: string; width: number; height: number }> = {
+  boilabin: { base: 'boilabin-preview', width: 1600, height: 900 },
+  soctukit: { base: 'soctukit', width: 1600, height: 900 },
+  'uiu-discord-bot': { base: 'uiu-discord-bot', width: 1600, height: 900 },
+  'salty-potato-ai': { base: 'salty-steak', width: 1600, height: 900 },
+};
+const categories = [...new Set(projects.map((project) => project.data.kind))];
+const description =
+  'Boilabin, Salty Steak, SoctuKit, and UIU Discord Bot: full-stack web, native Windows desktop, automation, and local AI projects by MD Anik Hasan.';
+---
+
+<BaseLayout
+  title="Selected Work & Case Studies | MD Anik Hasan"
+  description={description}
+  hasBengali
+  schema={[
+    breadcrumbSchema([{ label: 'Home', href: '/' }, { label: 'Work' }]),
+    collectionPageSchema({
+      name: 'Selected Work by MD Anik Hasan',
+      description,
+      route: '/work/',
+      items: projects.map((project) => ({
+        name: project.data.title,
+        route: project.data.route,
+        description: project.data.description,
+      })),
+    }),
+  ]}
+>
+  <section class="work-archive" aria-labelledby="archive-title">
+    <h1 id="archive-title">Work</h1>
+    <div class="archive-content">
+      <aside class="archive-rail" aria-label="Filter archive">
+        <p lang="bn">নির্বাচিত কাজ</p>
+        <div class="archive-filters" role="group" aria-label="Filter projects by category">
+          <button type="button" data-project-filter="all" aria-pressed="true">
+            All <small>[{projects.length}]</small>
+          </button>
+          {
+            categories.map((category) => (
+              <button type="button" data-project-filter={category} aria-pressed="false">
+                {category}
+                <small>[{projects.filter((p) => p.data.kind === category).length}]</small>
+              </button>
+            ))
+          }
+        </div>
+        <p class="sr-only" data-filter-status role="status" aria-live="polite">
+          Showing all {projects.length} projects.
+        </p>
+      </aside>
+      <div class="archive-grid">
+        {
+          projects.map((project, index) => {
+            const media = mediaMeta[project.id] ?? { base: project.id, width: 1600, height: 900 };
+            return (
+              <article class="archive-card" data-project-kind={project.data.kind}>
+                <a href={project.data.route}>
+                  <img
+                    src={`/media/projects/${media.base}-960.webp`}
+                    srcset={`/media/projects/${media.base}-960.webp 960w, /media/projects/${media.base}-1600.webp ${media.width}w`}
+                    sizes="(max-width: 768px) 92vw, 32vw"
+                    width="960"
+                    height="540"
+                    alt={`${project.data.title}, ${project.data.kind} preview`}
+                    loading={index < 2 ? 'eager' : 'lazy'}
+                    fetchpriority={index === 0 ? 'high' : undefined}
+                    decoding="async"
+                  />
+                  <div class="archive-card-meta">
+                    {project.data.firstRecordedAt && (
+                      <time
+                        datetime={project.data.firstRecordedAt.toISOString().slice(0, 10)}
+                        title="First recorded project date"
+                      >
+                        {project.data.firstRecordedAt
+                          .toISOString()
+                          .slice(0, 10)
+                          .replace('-', ' ')
+                          .replace('-', '.')}
+                      </time>
+                    )}
+                    <span>[{project.data.kind}]</span>
+                  </div>
+                  <h2>{project.data.title}</h2>
+                </a>
+                <p class="archive-status">{project.data.status}</p>
+                <div class="archive-description">{project.data.description}</div>
+              </article>
+            );
+          })
+        }
+      </div>
+    </div>
+  </section>
+  <script>
+    const filters = document.querySelectorAll<HTMLButtonElement>('[data-project-filter]');
+    const cards = document.querySelectorAll<HTMLElement>('[data-project-kind]');
+    const status = document.querySelector<HTMLElement>('[data-filter-status]');
+    filters.forEach((button) =>
+      button.addEventListener('click', () => {
+        const chosen = button.dataset.projectFilter ?? 'all';
+        filters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
+        let visibleCount = 0;
+        cards.forEach((card) => {
+          const hidden = chosen !== 'all' && card.dataset.projectKind !== chosen;
+          card.hidden = hidden;
+          if (!hidden) visibleCount += 1;
+        });
+        if (status) {
+          status.textContent =
+            chosen === 'all'
+              ? `Showing all ${visibleCount} projects.`
+              : `Showing ${visibleCount} ${visibleCount === 1 ? 'project' : 'projects'} in ${chosen}.`;
+        }
+      }),
+    );
+  </script>
+</BaseLayout>

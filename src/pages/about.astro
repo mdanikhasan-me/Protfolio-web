@@ -1,0 +1,162 @@
+---
+import { SITE } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema, profilePageSchema } from '../lib/schema';
+---
+
+<BaseLayout
+  title="About MD Anik Hasan | Developer & Founder"
+  description="MD Anik Hasan builds interactive 3D websites, full-stack web apps, native Windows software, and local AI tools. Founder and developer of Boilabin."
+  hasBengali
+  schema={[
+    breadcrumbSchema([{ label: 'Home', href: '/' }, { label: 'About' }]),
+    profilePageSchema('/about/', 'About MD Anik Hasan'),
+  ]}
+>
+  <section class="about-composition" aria-labelledby="about-title">
+    <h1 id="about-title">About</h1>
+    <article class="prose about-story">
+      <p class="about-label">Hi, I'm Anik.</p>
+      <p class="about-lead">
+        I build websites, Windows software, and local AI tools from scratch, and I founded
+        Boilabin.
+      </p>
+
+      <p class="studio-bengali" lang="bn">
+        আমার সব প্রজেক্ট <a href="/work/"><span lang="en">Work</span></a> পাতায় আছে। চাইলে ঘুরে
+        দেখতে পারেন।
+      </p>
+
+      <p>
+        Most of my time goes into <a href="/work/boilabin/">Boilabin</a>, an online marketplace for
+        Bangladesh. I wrote the storefront, backend APIs, database schema, and daily admin pages
+        myself, and I still run it day to day.
+      </p>
+      <p>
+        Outside ecommerce, I build tools I want on my own computer. Right now that is{' '}
+        <a href="/lab/salty-potato-ai/">Salty Steak</a>, a local Windows AI workspace with an
+        in-process GGUF runtime, a 95M-parameter decoder model built from scratch, a Bonsai
+        27B-class runtime track, and an approval-gated desktop tool broker. Earlier projects include{' '}
+        <a href="/work/soctukit/">SoctuKit</a>, the{' '}
+        <a href="/work/uiu-discord-bot/">UIU Discord Bot</a>, and{' '}
+        <a href="https://github.com/mdanikhasan-me/BanglaBolo" rel="noopener">BanglaBolo</a>.
+      </p>
+      <p>
+        Before moving into software full time, I spent 1.5 years designing motion graphics. I am
+        also completing a BSc in Computer Science and Engineering.
+      </p>
+      <p>
+        If you need a website, desktop app, or automation tool taken from first line of code to
+        launch, send me a message.
+      </p>
+
+      <p class="about-links">
+        <a href="/services/">Services</a> · <a href="/resume/">Résumé</a> ·{' '}
+        <a href="/now/">Now</a> · <a href="/open-source/">Open source</a> ·{' '}
+        <a href="/contact/">Get in touch <span aria-hidden="true">↗</span></a>
+      </p>
+    </article>
+  </section>
+
+  <section class="about-details" aria-labelledby="about-profile-title">
+    <div class="about-details-inner">
+      <h2 id="about-profile-title" class="about-section-title">
+        <span class="about-section-title-en">Profile</span>
+        <span class="about-section-title-bn" lang="bn">পরিচিতি</span>
+      </h2>
+      <dl class="about-company-list">
+        <div class="about-company-row">
+          <dt>Name</dt>
+          <dd>{SITE.name} (Sawlper)</dd>
+        </div>
+        <div class="about-company-row">
+          <dt>Focus</dt>
+          <dd>Full-stack web, native Windows software, local AI, Python automation</dd>
+        </div>
+        <div class="about-company-row">
+          <dt>Degree</dt>
+          <dd>BSc in Computer Science and Engineering (in progress)</dd>
+        </div>
+        <div class="about-company-row">
+          <dt>Projects</dt>
+          <dd>
+            <a href="/work/boilabin/">Boilabin</a>,{' '}
+            <a href="/lab/salty-potato-ai/">Salty Steak</a>,{' '}
+            <a href="/work/soctukit/">SoctuKit</a>,{' '}
+            <a href="/work/uiu-discord-bot/">UIU Discord Bot</a>,{' '}
+            <a href="https://github.com/mdanikhasan-me/BanglaBolo" rel="noopener">BanglaBolo</a>
+          </dd>
+        </div>
+        <div class="about-company-row">
+          <dt>Background</dt>
+          <dd>Motion graphics (1.5 years)</dd>
+        </div>
+        <div class="about-company-row">
+          <dt>Languages</dt>
+          <dd>Bengali, English</dd>
+        </div>
+        <div class="about-company-row">
+          <dt>Contact</dt>
+          <dd>
+            <a href={`mailto:${SITE.email}`}>{SITE.email}</a> ·{' '}
+            <a href={SITE.github} rel="me noopener">GitHub</a> ·{' '}
+            <a href={SITE.discord} rel="noopener">Discord</a>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="about-gallery" aria-label="Selected project previews">
+    <div class="about-gallery-grid">
+      <a class="about-gallery-item about-gallery-wide" href="/work/boilabin/">
+        <img
+          src="/media/projects/boilabin-preview-1600.webp"
+          srcset="/media/projects/boilabin-preview-960.webp 960w, /media/projects/boilabin-preview-1600.webp 1600w"
+          sizes="(max-width: 768px) 92vw, 90vw"
+          width="1600"
+          height="900"
+          alt="Boilabin ecommerce storefront preview"
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+      <a class="about-gallery-item" href="/lab/salty-potato-ai/">
+        <img
+          src="/media/projects/salty-steak-1600.webp"
+          srcset="/media/projects/salty-steak-960.webp 960w, /media/projects/salty-steak-1600.webp 1600w"
+          sizes="(max-width: 768px) 92vw, 44vw"
+          width="1600"
+          height="900"
+          alt="Salty Steak local Windows AI desktop workspace"
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+      <a class="about-gallery-item" href="/work/soctukit/">
+        <img
+          src="/media/projects/soctukit-1600.webp"
+          srcset="/media/projects/soctukit-960.webp 960w, /media/projects/soctukit-1600.webp 1600w"
+          sizes="(max-width: 768px) 92vw, 44vw"
+          width="1600"
+          height="900"
+          alt="SoctuKit native Windows social automation workspace"
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+      <a class="about-gallery-item about-gallery-wide" href="/work/uiu-discord-bot/">
+        <img
+          src="/media/projects/uiu-discord-bot-1600.webp"
+          srcset="/media/projects/uiu-discord-bot-960.webp 960w, /media/projects/uiu-discord-bot-1600.webp 1600w"
+          sizes="(max-width: 768px) 92vw, 90vw"
+          width="1600"
+          height="900"
+          alt="UIU Discord Bot notice and student commands window"
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+    </div>
+  </section>
+</BaseLayout>

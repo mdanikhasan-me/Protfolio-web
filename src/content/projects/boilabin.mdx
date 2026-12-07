@@ -1,0 +1,39 @@
+---
+title: Boilabin
+description: "An online marketplace for Bangladesh. I started it and I run it."
+workshop: Launch Bay
+route: /work/boilabin/
+status: Currently running
+role: Founder and builder
+kind: Founder project
+technologies:
+  - Next.js 15
+  - React & TypeScript
+  - Tailwind CSS
+  - Prisma & PostgreSQL
+  - NextAuth v5
+  - Zod & Zustand
+featured: true
+order: 1
+draft: false
+updatedAt: 2026-12-07
+firstRecordedAt: 2026-04-14
+---
+
+## What I built
+
+I founded Boilabin, wrote the codebase myself, and run it in Bangladesh. It is built with Next.js 15 (App Router), TypeScript, Tailwind CSS, Prisma, and PostgreSQL, with NextAuth v5 authentication, Zustand client state, React Hook Form, Zod validation, and Sharp image processing.
+
+The relational schema covers 49 models and enums spanning customer accounts, saved addresses, sellers, categories, brands, products, variants, preorders, cart, wishlist, product comparison, orders, invoices, order status history, payments, return requests, reviews, coupons, homepage banners, shipping zones, notifications, an email outbox, and audit logs. Alongside the customer storefront, I built the `/admin` panel I use daily to manage catalog entries, inventory, orders, returns, reviews, coupons, reports, and site settings.
+
+## After launch
+
+Keeping a store quick and predictable takes more work than shipping the first version. Recent database migrations focus on storefront feed indexes, effective-price indexes, and read-path indexes, plus `private, no-store` cache headers and strict security headers across admin, account, order, and checkout routes.
+
+The repository is visible on GitHub under a restricted viewing-only license (no copying or reuse without permission). Live store data, customer records, and supplier details stay private.
+
+## Next up
+
+My focus is faster catalog pages and less checkout friction. Later, I plan to open an invite-only seller program for a small group of brands in Bangladesh.
+
+[About the planned seller program](/boilabin/seller-interest/) · [Website development service](/services/website-development/) · [Start a website project](/hire/?service=website)

@@ -1,0 +1,56 @@
+---
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import PageHero from '../components/PageHero.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema } from '../lib/schema';
+
+const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Search' }];
+---
+
+<BaseLayout
+  title="Search | MD Anik Hasan"
+  description="Search MD Anik Hasan's services, project case studies, technical writing, and public build notes directly in your browser."
+  noindex={true}
+  schema={breadcrumbSchema(breadcrumbs)}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow="Search"
+    title="Search the site."
+    intro="Look up services, projects, writing, and notes. Everything runs in your browser against a static Pagefind index."
+    showGauge={false}
+  />
+
+  <section class="search-panel" aria-labelledby="search-title">
+    <h2 id="search-title" class="sr-only">Search form</h2>
+    <form id="site-search" role="search">
+      <label for="search-query">
+        Words or project name
+        <div>
+          <input
+            id="search-query"
+            name="q"
+            type="search"
+            autocomplete="off"
+            placeholder="Try Boilabin, Salty Steak, SoctuKit, or WinUI 3"
+          />
+          <button type="submit">Search</button>
+        </div>
+      </label>
+    </form>
+    <p id="search-status" class="search-status" role="status" aria-live="polite">
+      Type a word to search the site.
+    </p>
+    <ol id="search-results" class="search-results"></ol>
+    <noscript>
+      <p>
+        Search requires JavaScript. You can browse <a href="/work/">work</a>,{' '}
+        <a href="/services/">services</a>, and <a href="/writing/">writing</a> directly.
+      </p>
+    </noscript>
+  </section>
+
+  <script>
+    import '../scripts/search';
+  </script>
+</BaseLayout>

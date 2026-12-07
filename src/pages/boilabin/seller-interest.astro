@@ -1,0 +1,71 @@
+---
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PageHero from '../../components/PageHero.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { boilabinOrganizationSchema, breadcrumbSchema } from '../../lib/schema';
+
+const breadcrumbs = [
+  { label: 'Home', href: '/' },
+  { label: 'Boilabin', href: '/work/boilabin/' },
+  { label: 'Seller interest' },
+];
+---
+
+<BaseLayout
+  title="Boilabin Seller Interest | MD Anik Hasan"
+  description="An overview of Boilabin's planned invitation-only seller program for selected emerging brands in Bangladesh. General onboarding is not open yet."
+  schema={[breadcrumbSchema(breadcrumbs), boilabinOrganizationSchema()]}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow="Boilabin"
+    title="Seller applications are not open yet."
+    intro="I plan to invite a small number of Bangladeshi brands onto Boilabin once repeat buyer traffic grows further. Messaging early does not reserve a spot."
+    workshop="Partner Intake"
+    showGauge={false}
+  />
+
+  <section class="plain-section">
+    <p class="eyebrow">Why wait</p>
+    <h2>Build buyer trust first.</h2>
+    <div class="prose">
+      <p>
+        For now I handle product selection, listings, photos, and customer orders myself so quality
+        stays predictable while the store grows.
+      </p>
+      <p>
+        When the invite-only program opens, it will work like a simple commission setup: selected
+        local brands list inside Boilabin, and Boilabin takes a cut on completed orders. I plan to
+        keep it small and focused on brands with solid products and packaging.
+      </p>
+    </div>
+  </section>
+
+  <section class="plain-section" aria-labelledby="seller-criteria-title">
+    <h2 id="seller-criteria-title">What I will ask for later</h2>
+    <ul class="seller-criteria">
+      <li>
+        <h3>A real product</h3>
+        <p>Clear details on what you make or sell, backed by real photos and honest prices.</p>
+      </li>
+      <li>
+        <h3>Good presentation</h3>
+        <p>Product photography and branding tidy enough to sit next to the rest of the catalog.</p>
+      </li>
+      <li>
+        <h3>Reliable stock</h3>
+        <p>Accurate inventory and delivery timelines we can review privately if invited.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="plain-section">
+    <p class="eyebrow">Status</p>
+    <h2>No application form is live yet.</h2>
+    <p>
+      This page does not collect brand submissions because seller onboarding is closed. You can read
+      more about <a href="/work/boilabin/">Boilabin</a> or find my email on the{' '}
+      <a href="/contact/">contact page</a>.
+    </p>
+  </section>
+</BaseLayout>

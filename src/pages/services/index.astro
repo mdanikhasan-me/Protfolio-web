@@ -1,0 +1,134 @@
+---
+import { getCollection } from 'astro:content';
+import PageHero from '../../components/PageHero.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { breadcrumbSchema, offerCatalogSchema } from '../../lib/schema';
+
+const services = (await getCollection('services', ({ data }) => !data.draft)).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const serviceLabels: Record<string, string> = {
+  'website-development': 'Web',
+  'custom-software-development': 'Software',
+  'native-windows-software': 'Windows',
+};
+const description =
+  'Hire MD Anik Hasan for full-stack websites, ecommerce stores, custom Python automation, and native Windows (WinUI 3) apps, available for remote work.';
+---
+
+<BaseLayout
+  title="Web & Software Development Services | MD Anik Hasan"
+  description={description}
+  hasBengali
+  schema={[
+    breadcrumbSchema([{ label: 'Home', href: '/' }, { label: 'Services' }]),
+    offerCatalogSchema(
+      services.map((service) => ({
+        title: service.data.title,
+        description: service.data.intro,
+        route: `/services/${service.id}/`,
+      })),
+    ),
+  ]}
+>
+  <PageHero
+    eyebrow="Services · Remote & scoped"
+    title="Services"
+    intro="I build websites, Python automations, and native Windows apps for founders, small businesses, and remote teams."
+    workshop="Websites, automation, and Windows software"
+    showGauge={false}
+  />
+
+  <section class="service-features" aria-labelledby="service-list-title">
+    <div class="service-features-heading">
+      <h2 id="service-list-title">What do you need?</h2>
+      <p class="studio-bengali" lang="bn">কী বানাতে চান, বলুন।</p>
+    </div>
+    <ol class="service-feature-grid">
+      {
+        services.map((service) => (
+          <li class="service-feature">
+            <a
+              class="service-feature-card"
+              href={`/services/${service.id}/`}
+              aria-labelledby={`service-${service.id}`}
+            >
+              <div class="service-feature-meta" aria-hidden="true">
+                <span>{String(service.data.order).padStart(2, '0')}</span>
+                <span>{service.data.workshop}</span>
+                <span class="service-feature-arrow">↗</span>
+              </div>
+              <div class="service-feature-visual" aria-hidden="true">
+                <div class="service-feature-marquee">
+                  <span>{`${serviceLabels[service.id] || service.data.title} / `.repeat(3)}</span>
+                  <span>{`${serviceLabels[service.id] || service.data.title} / `.repeat(3)}</span>
+                </div>
+                <span class="service-feature-word">
+                  {serviceLabels[service.id] || service.data.title}
+                </span>
+              </div>
+              <div class="service-feature-detail">
+                <h3 id={`service-${service.id}`}>{service.data.title}</h3>
+                <p>{service.data.intro}</p>
+              </div>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section class="plain-section" aria-labelledby="compare-services-title">
+    <p class="eyebrow">Quick comparison</p>
+    <h2 id="compare-services-title">Which option fits your project?</h2>
+    <p>
+      For every track below, I handle planning, code, deployment or installer packaging, and fixes
+      after launch.
+    </p>
+    <div class="table-scroll">
+      <table class="service-compare-table">
+        <thead>
+          <tr>
+            <th scope="col">Service</th>
+            <th scope="col">Good for</th>
+            <th scope="col">Tools I use</th>
+            <th scope="col">Example</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><a href="/services/website-development/">Website development</a></th>
+            <td>Online stores, business sites, dashboards, internal web apps</td>
+            <td>Astro, TypeScript, backend APIs, databases, technical SEO</td>
+            <td><a href="/work/boilabin/">Boilabin</a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="/services/custom-software-development/">Custom software and automation</a></th>
+            <td>Scheduled notice bots, scrapers, API integrations, workflow scripts</td>
+            <td>Python, discord.py, SQLite, background jobs</td>
+            <td><a href="/work/uiu-discord-bot/">UIU Discord Bot</a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="/services/native-windows-software/">Native Windows software</a></th>
+            <td>Installed Windows 11 apps that need OS APIs or local storage</td>
+            <td>C#, .NET 8, WinUI 3, Windows App SDK, XAML, MVVM, xUnit, Inno Setup</td>
+            <td><a href="/work/soctukit/">SoctuKit</a>, <a href="/lab/salty-potato-ai/">Salty Steak</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="plain-section">
+    <p class="eyebrow">Not sure which fits?</p>
+    <h2>Describe what it needs to do.</h2>
+    <p>
+      Send a short note about the problem and who will use it. I will tell you whether a website, a
+      small script, or a Windows app makes the most sense.
+    </p>
+    <div class="actions">
+      <a class="action action-primary" href="/hire/">Start a project</a>
+      <a class="action" href="/contact/">Send a quick message</a>
+    </div>
+  </section>
+</BaseLayout>

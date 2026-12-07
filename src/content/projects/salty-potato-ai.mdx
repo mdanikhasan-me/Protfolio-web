@@ -1,0 +1,45 @@
+---
+title: Salty Steak
+description:
+  A local-first AI harness for Windows, with chat, coding, computer use, research,
+  model management, and training tools in one desktop app.
+workshop: Research Bench
+route: /lab/salty-potato-ai/
+status: In development
+role: Builder and learner
+kind: Native software
+technologies:
+  - Python & PyTorch (CUDA)
+  - C# / .NET 8 / WebView2
+  - React 18 & Vite
+  - SentencePiece & SafeTensors
+  - GGUF native runtime
+  - Windows UI Automation
+featured: true
+order: 2
+draft: false
+updatedAt: 2026-12-07
+firstRecordedAt: 2026-01-05
+publicRepository: https://github.com/mdanikhasan-me/Salty-Steak-
+---
+
+[Visit the official Salty Steak site](https://mdanikhasan-me.github.io/Salty-Steak-/) for the architecture, computer-use layout, and roadmap.
+
+## Inside the workspace
+
+Salty Steak is a local Windows AI desktop app (`v2.0.0` codebase) that keeps chat, coding, local research, image generation, desktop automation, and model training in one workspace. A React and Vite UI runs inside a `.NET 8` desktop host (`WebView2` plus `pythonnet`), paired with separate `.NET` hosts for browser automation (`SaltyBrowser`) and Windows UI Automation (`SaltyUia`) talking to a Python backend.
+
+The approval and policy engine sits between the model and every desktop action across five risk tiers: read, local write, destructive, external send, and financial. External sends and financial actions always block for confirmation. Each approval ticket hashes a SHA-256 fingerprint of the exact capability, redacted arguments, task ID, and node ID, and expires after 5 minutes so one approval cannot be reused for a different recipient or a later task.
+
+## Models and training stack
+
+The repo holds two local model tracks:
+
+- **From-scratch Transformer (`SaltyPotato`):** a 95,177,472-parameter dense decoder-only model (12 layers, 768 hidden size, 2,304 FFN width, grouped-query attention with 12 query / 4 KV heads, RMSNorm, tied embeddings, RoPE up to 8,192 tokens, and an in-place `GrowableKVCache` for decoding), paired with a SHA-256-verified 16,384-vocab SentencePiece tokenizer, atomic SafeTensors checkpoints, and a PyTorch `bf16` training loop with replaceable 50-step recovery states.
+- **Native local models:** an in-process GGUF inference engine (with flash attention and GBNF JSON constraints, no external CLI or localhost server required), PyTorch-trained low-rank identity LoRA adapters exported back to GGUF, a Bonsai 27B-class runtime and fine-tuning track for daily local use, and an isolated worker process for local image generation (`Steak Gen 1 ScaledFP8`).
+
+## Current status
+
+It is an active personal build. Checkpoints save, reload, and generate locally inside an isolated `.venv` worker, though I am not chasing leaderboard rankings or publishing release dates yet. Keeping the repo public while it evolves forces me to document failures and fix one boundary at a time.
+
+[Read why I am building a language model from scratch](/writing/why-build-a-language-model-from-scratch/)

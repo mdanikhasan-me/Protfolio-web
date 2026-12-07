@@ -1,0 +1,126 @@
+---
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import PageHero from '../components/PageHero.astro';
+import { SITE } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema } from '../lib/schema';
+
+const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Open source' }];
+---
+
+<BaseLayout
+  title="Open Source & Public Repositories | MD Anik Hasan"
+  description="Verified public GitHub repositories by MD Anik Hasan (SoctuKit, UIU Discord Bot, Salty Steak) and an open invitation to collaborate on practical software."
+  schema={breadcrumbSchema(breadcrumbs)}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow="Open source"
+    title="Public repositories and side projects."
+    intro="I enjoy jumping into active open-source repos when I can run the code locally and send a focused fix. This is separate from paid client work."
+    workshop="Contribution Board"
+    showGauge={false}
+  />
+
+  <section class="plain-section">
+    <p class="eyebrow">Where I can help</p>
+    <h2>Clear issues I can reproduce locally.</h2>
+    <div class="prose">
+      <p>
+        I mostly work with native Windows apps (C#, .NET 8, WinUI 3), Python automation, small CLI
+        utilities, and local language-model tooling.
+      </p>
+      <p>
+        My external PR history is still modest. I like taking a single scoped bug or task, reading
+        the repo conventions first, and opening a small pull request that is quick to review.
+      </p>
+    </div>
+  </section>
+
+  <section class="plain-section" aria-labelledby="repository-title">
+    <h2 id="repository-title">Public repositories</h2>
+    <ul class="repository-list">
+      <li>
+        <h3>
+          <a href="https://github.com/mdanikhasan-me/Soctukit" rel="noopener">
+            SoctuKit <span aria-hidden="true">↗</span>
+          </a>
+        </h3>
+        <p>
+          Public release repository for the native Windows social media automation app. Source is
+          not included; read the <a href="/work/soctukit/">case study</a>.
+        </p>
+      </li>
+      <li>
+        <h3>
+          <a href="https://github.com/mdanikhasan-me/UIU-Discord_Bot" rel="noopener">
+            UIU Discord Bot <span aria-hidden="true">↗</span>
+          </a>
+        </h3>
+        <p>
+          Python and discord.py bot for United International University notices, trimester calendar
+          dates, private local text summaries, and CGPA math. Read the{' '}
+          <a href="/work/uiu-discord-bot/">project page</a>.
+        </p>
+      </li>
+      <li>
+        <h3>
+          <a href="https://github.com/mdanikhasan-me/Salty-Steak-" rel="noopener">
+            Salty Steak <span aria-hidden="true">↗</span>
+          </a>
+        </h3>
+        <p>
+          Local Windows AI desktop harness with a 95M from-scratch decoder Transformer, in-process
+          GGUF runtime, and approval-gated tool broker. Read the{' '}
+          <a href="/lab/salty-potato-ai/">project overview</a> or visit the{' '}
+          <a href="https://mdanikhasan-me.github.io/Salty-Steak-/" rel="noopener">
+            official site <span aria-hidden="true">↗</span>
+          </a>
+          .
+        </p>
+      </li>
+      <li>
+        <h3>
+          <a href="https://github.com/mdanikhasan-me/BanglaBolo" rel="noopener">
+            BanglaBolo <span aria-hidden="true">↗</span>
+          </a>
+        </h3>
+        <p>
+          Open-source Bangla writing skill for AI agents to produce natural Bangladeshi Bengali.
+          Includes punctuation and script checks.{' '}
+          <a href="https://mdanikhasan-me.github.io/BanglaBolo/" rel="noopener">
+            Live docs <span aria-hidden="true">↗</span>
+          </a>
+        </p>
+      </li>
+      <li>
+        <h3>
+          <a href="https://github.com/mdanikhasan-me/awesome-ai-engineering-stack" rel="noopener">
+            awesome-ai-engineering-stack <span aria-hidden="true">↗</span>
+          </a>
+        </h3>
+        <p>
+          Curated list of open-source tools covering agents, RAG, MCP, training, local inference,
+          evaluation, and model serving.
+        </p>
+      </li>
+      <li>
+        <h3>
+          <a href={SITE.github} rel="me noopener">
+            GitHub profile (@mdanikhasan-me) <span aria-hidden="true">↗</span>
+          </a>
+        </h3>
+        <p>My main GitHub profile for published projects and future pull requests.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="plain-section">
+    <p class="eyebrow">Start with context</p>
+    <h2>Send the repository, issue, and expected result.</h2>
+    <p>
+      Send the repository link, the issue or thread, the language and setup, and what needs to be
+      done via the <a href="/contact/">contact page</a>.
+    </p>
+  </section>
+</BaseLayout>

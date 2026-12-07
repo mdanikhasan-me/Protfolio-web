@@ -1,0 +1,65 @@
+---
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import PageHero from '../components/PageHero.astro';
+import { SITE } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { breadcrumbSchema } from '../lib/schema';
+
+const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Privacy Policy' }];
+---
+
+<BaseLayout
+  title="Privacy Policy | MD Anik Hasan"
+  description="Privacy policy for www.mdanikhasan.com: zero analytics trackers, zero advertising cookies, browser-local static search, and clear future disclosure rules."
+  schema={breadcrumbSchema(breadcrumbs)}
+>
+  <Breadcrumbs items={breadcrumbs} />
+  <PageHero
+    eyebrow="Privacy"
+    title="What this site collects."
+    intro="Right now, nothing. There are no analytics trackers, ad cookies, user accounts, or live form backends here."
+    workshop="Privacy Record"
+    showGauge={false}
+  />
+
+  <article class="prose standalone">
+    <h2>Current data handling</h2>
+    <p>
+      This site does not collect, send, or store form submissions. It loads no third-party
+      analytics or advertising scripts. Search runs inside your browser against a static Pagefind
+      index.
+    </p>
+    <p>
+      Optional UI settings, like whether ambient sound is turned on, stay inside your browser's{' '}
+      <code>sessionStorage</code> and never leave your device.
+    </p>
+
+    <h2>External links</h2>
+    <p>
+      Links to GitHub, LinkedIn, Discord, and other social profiles take you to third-party sites
+      with their own privacy policies.
+    </p>
+
+    <h2>If I add forms later</h2>
+    <p>
+      Before turning on any contact or seller-interest form endpoint, I will update this page to
+      list what the form collects, why I need it, where it goes, how long I keep it, and how to ask
+      for deletion. I will also add server-side validation, spam checks, and rate limiting at the
+      same time.
+    </p>
+
+    <h2>If I add analytics later</h2>
+    <p>
+      I will not add tracking without notice. Any future analytics tool will be listed here before
+      it runs and configured to wait for consent where required.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Email privacy questions to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>, or check the{' '}
+      <a href="/contact/">contact page</a> for other ways to reach me.
+    </p>
+
+    <p><small>Effective date: 27 July 2026 · Last reviewed: 7 December 2026.</small></p>
+  </article>
+</BaseLayout>
