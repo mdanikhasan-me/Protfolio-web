@@ -1,0 +1,89 @@
+name: Deploy Astro site
+
+on:
+  push:
+    branches:
+      - main
+      - reference-background-refinement-20260806-1532
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check deployment verification
+        run: node --test scripts/validation/deployment.test.mjs
+
+      - uses: withastro/action@v6
+        with:
+          node-version: 24
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Verify published revision, routes and assets
+        timeout-minutes: 8
+        run: node scripts/validation/deployment.mjs verify https://www.mdanikhasan.com/
+
+      - name: Notify IndexNow (Bing, Yandex, Seznam, Naver)
+        continue-on-error: true
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const key = "7f4c9a2e8b1d4063a5e7c9f1284b6d03";
+            const urlList = [
+              "https://www.mdanikhasan.com/",
+              "https://www.mdanikhasan.com/about/",
+              "https://www.mdanikhasan.com/work/",
+              "https://www.mdanikhasan.com/work/boilabin/",
+              "https://www.mdanikhasan.com/work/soctukit/",
+              "https://www.mdanikhasan.com/work/uiu-discord-bot/",
+              "https://www.mdanikhasan.com/lab/salty-potato-ai/",
+              "https://www.mdanikhasan.com/services/",
+              "https://www.mdanikhasan.com/services/website-development/",
+              "https://www.mdanikhasan.com/services/custom-software-development/",
+              "https://www.mdanikhasan.com/services/native-windows-software/",
+              "https://www.mdanikhasan.com/writing/",
+              "https://www.mdanikhasan.com/writing/what-a-university-notice-bot-needs-to-get-right/",
+              "https://www.mdanikhasan.com/writing/why-build-a-language-model-from-scratch/",
+              "https://www.mdanikhasan.com/resume/",
+              "https://www.mdanikhasan.com/now/",
+              "https://www.mdanikhasan.com/open-source/",
+              "https://www.mdanikhasan.com/hire/",
+              "https://www.mdanikhasan.com/contact/",
+              "https://www.mdanikhasan.com/privacy/",
+              "https://www.mdanikhasan.com/boilabin/seller-interest/"
+            ];
+            fetch("https://api.indexnow.org/indexnow", {
+              method: "POST",
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+              body: JSON.stringify({
+                host: "www.mdanikhasan.com",
+                key,
+                keyLocation: `https://www.mdanikhasan.com/${key}.txt`,
+                urlList
+              })
+            }).then(r => console.log("IndexNow status:", r.status));
+          '
