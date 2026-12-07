@@ -4,7 +4,8 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { clamp, smoothstep } from '../lib/anik-glyphs';
 import { loadIdentityGeometry } from '../lib/glb-loader';
-import { noiseFragmentShader, selectFloatRenderTargetType } from './noise-shader';
+import { computeOptimalDpr, detectGpuTier, yieldToFrame } from '../lib/gpu-tier';
+import { noiseFragmentShader, selectHalfFloatRenderTargetType } from './noise-shader';
 import { ReferenceFluid } from './reference-fluid';
 import { createWhiteChapterGrid } from './white-chapter-grid';
 
@@ -413,7 +414,7 @@ async function startLightChapters(
   compositeScene.add(compositeQuad);
 
   const noiseTarget = new THREE.WebGLRenderTarget(64, 64, {
-    type: selectFloatRenderTargetType(renderer),
+    type: selectHalfFloatRenderTargetType(renderer),
     depthBuffer: false,
     stencilBuffer: false,
   });
@@ -936,13 +937,15 @@ async function startLightChapters(
       spotlightStopTop = sp.top + pageY;
       spotlightStopHeight = Math.max(1, sp.height);
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const lightTier = detectGpuTier();
+    renderer.setPixelRatio(computeOptimalDpr(width, height, lightTier.isLegacy));
     renderer.setSize(width, height, false);
     renderer.getDrawingBufferSize(sideScreenUniforms.uResolution.value);
     sceneTarget?.setSize(sideScreenUniforms.uResolution.value.x, sideScreenUniforms.uResolution.value.y);
+    const serviceScale = lightTier.isLegacy ? 0.62 : 0.85;
     serviceTarget?.setSize(
-      Math.max(1, Math.round(sideScreenUniforms.uResolution.value.x * 0.75)),
-      Math.max(1, Math.round(sideScreenUniforms.uResolution.value.y * 0.75)),
+      Math.max(1, Math.round(sideScreenUniforms.uResolution.value.x * serviceScale)),
+      Math.max(1, Math.round(sideScreenUniforms.uResolution.value.y * serviceScale)),
     );
     compositeUniforms.uResolution.value.copy(sideScreenUniforms.uResolution.value);
     rimMaterial.resolution.set(width, height);
@@ -1048,11 +1051,19 @@ async function startLightChapters(
     smoothedSpotIn += (targetSpotIn - smoothedSpotIn) * scrollLerp;
     smoothedSpotView += (targetSpotView - smoothedSpotView) * scrollLerp;
 
-    // Live mouse parallax across About, Vision, and Services cameras.
-    const camParallaxScale = coarsePointer || isReduced ? 0 : 1 - smoothedSpotView * 0.65;
+    // Live parallax across About, Vision, and Services cameras (mouse on desktop, gentle float + touch on phones).
+    const camParallaxScale = isReduced ? 0 : 1 - smoothedSpotView * 0.65;
     const camLerp = isReduced ? 1 : Math.min(1, dt * 3.8);
-    cameraMouseOffset.x += (pointer.x * 0.55 * camParallaxScale - cameraMouseOffset.x) * camLerp;
-    cameraMouseOffset.y += (pointer.y * 0.38 * camParallaxScale - cameraMouseOffset.y) * camLerp;
+    const mobileFloatX = coarsePointer ? Math.sin(noiseClock * 0.52) * 0.28 : 0;
+    const mobileFloatY = coarsePointer ? Math.cos(noiseClock * 0.41) * 0.18 : 0;
+    cameraMouseOffset.x +=
+      ((pointer.x * (coarsePointer ? 0.42 : 0.55) + mobileFloatX) * camParallaxScale -
+        cameraMouseOffset.x) *
+      camLerp;
+    cameraMouseOffset.y +=
+      ((pointer.y * (coarsePointer ? 0.28 : 0.38) + mobileFloatY) * camParallaxScale -
+        cameraMouseOffset.y) *
+      camLerp;
     serviceCamera.position.set(cameraMouseOffset.x, cameraMouseOffset.y, 10);
     serviceCamera.lookAt(0, 0, 0);
 
@@ -1169,7 +1180,7 @@ async function startLightChapters(
 
     // Light drafting stage (About / Vision) + portal transition into Services.
     const scale = 1 + smoothedServiceRotate * 1.15;
-    const visionTiltWeight = (1 - smoothedServiceRotate) * (coarsePointer || isReduced ? 0 : 1);
+    const visionTiltWeight = (1 - smoothedServiceRotate) * (isReduced ? 0 : 1);
     identity.rotation.set(
       -tilt * 0.1 - smoothedServiceRotate * 0.2 - cameraMouseOffset.y * 0.14 * visionTiltWeight,
       tilt * 0.236 + smoothedServiceRotate * 0.785 + cameraMouseOffset.x * 0.16 * visionTiltWeight,
@@ -1238,10 +1249,16 @@ async function startLightChapters(
 
   measure();
   sideScreenUniforms.uReveal.value = 1;
+  renderer.getContext().getExtension('KHR_parallel_shader_compile');
   await renderer.compileAsync(scene, camera);
+  await yieldToFrame();
   await renderer.compileAsync(noiseScene, camera);
+  await yieldToFrame();
   await renderer.compileAsync(serviceScene, serviceCamera);
-  if (!coarsePointer) await renderer.compileAsync(compositeScene, camera);
+  if (!coarsePointer) {
+    await yieldToFrame();
+    await renderer.compileAsync(compositeScene, camera);
+  }
   sideScreenUniforms.uReveal.value = 0;
 
   window.removeEventListener('pagehide', abortPreload);
@@ -1312,6 +1329,26 @@ async function startLightChapters(
     },
     { passive: true, signal: events.signal },
   );
+  if (coarsePointer) {
+    window.addEventListener(
+      'touchmove',
+      (event) => {
+        const t = event.touches[0];
+        if (!active || !t) return;
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+        pointer.set((t.clientX / w) * 2 - 1, 1 - (t.clientY / h) * 2);
+      },
+      { passive: true, signal: events.signal },
+    );
+    window.addEventListener(
+      'touchend',
+      () => {
+        pointer.set(0, 0);
+      },
+      { passive: true, signal: events.signal },
+    );
+  }
   document.addEventListener('visibilitychange', resume, { signal: events.signal });
   reducedMotion.addEventListener('change', resume, { signal: events.signal });
   canvasEl.addEventListener(

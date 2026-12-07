@@ -24,11 +24,31 @@ const articles = (await getCollection('articles', ({ data }) => !data.draft))
 const leadProject = projects.find((project) => project.id === 'boilabin') ?? projects[0];
 if (!leadProject) throw new Error('At least one published project is required.');
 
-const mediaMeta: Record<string, { base: string; width: number; height: number }> = {
-  boilabin: { base: '/media/projects/boilabin-preview', width: 1600, height: 900 },
-  soctukit: { base: '/media/projects/soctukit', width: 1600, height: 900 },
-  'uiu-discord-bot': { base: '/media/projects/uiu-discord-bot', width: 1600, height: 900 },
-  'salty-potato-ai': { base: '/media/projects/salty-steak', width: 1600, height: 900 },
+const mediaMeta: Record<string, { base: string; width: number; height: number; alt: string }> = {
+  boilabin: {
+    base: '/media/projects/boilabin-preview',
+    width: 1600,
+    height: 900,
+    alt: 'Boilabin online ecommerce marketplace storefront built with Next.js 15, TypeScript, Prisma, and PostgreSQL by MD Anik Hasan',
+  },
+  soctukit: {
+    base: '/media/projects/soctukit',
+    width: 1600,
+    height: 900,
+    alt: 'SoctuKit native Windows 11 desktop automation app built with C#, .NET 8, and WinUI 3',
+  },
+  'uiu-discord-bot': {
+    base: '/media/projects/uiu-discord-bot',
+    width: 1600,
+    height: 900,
+    alt: 'UIU Discord Bot Python notice automation, calendar, CGPA calculator, and local text summary commands',
+  },
+  'salty-potato-ai': {
+    base: '/media/projects/salty-steak',
+    width: 1600,
+    height: 900,
+    alt: 'Salty Steak local Windows AI desktop workspace with 95M-parameter Transformer, GGUF runtime, and approval broker',
+  },
 };
 
 const projectAnnotations: Record<string, string> = {
@@ -53,6 +73,7 @@ const bengaliArticleTitles: Record<string, string> = {
       name: `${SITE.name} Selected Work`,
       description: SITE.description,
       route: '/',
+      dateModified: '2026-12-07T00:00:00.000Z',
       items: projects.map((project) => ({
         name: project.data.title,
         route: project.data.route,
@@ -78,6 +99,24 @@ const bengaliArticleTitles: Record<string, string> = {
     type="model/gltf-binary"
     crossorigin="anonymous"
   />
+  <link slot="head" rel="alternate" type="text/markdown" title="Homepage (Markdown)" href="/index.md" />
+
+  <!-- Instant-paint geometric intro loader; hidden automatically without JS or on reduced motion -->
+  <div class="site-loader" id="loading-overlay" aria-hidden="true">
+    <div class="site-loader-grid"></div>
+    <div class="site-loader-stage">
+      <div class="site-loader-mark">
+        <AnikWordmark />
+      </div>
+      <div class="site-loader-meta">
+        <p class="site-loader-caption">Websites, 3D graphics, and Windows software.</p>
+        <div class="site-loader-track">
+          <span class="site-loader-bar" data-loader-bar></span>
+        </div>
+        <span class="site-loader-pct" data-loader-pct>00%</span>
+      </div>
+    </div>
+  </div>
 
   <header class="reference-global-nav" slot="header">
     <a class="reference-mark" href="/" aria-label="MD Anik Hasan, home">
@@ -131,7 +170,7 @@ const bengaliArticleTitles: Record<string, string> = {
     </div>
   </header>
 
-  <!-- Minimal bottom sound consent strip matching reference SoundIntro__ layout -->
+  <!-- Bottom ambient sound consent strip -->
   <aside
     class="sound-intro"
     data-sound-intro
@@ -306,7 +345,7 @@ const bengaliArticleTitles: Record<string, string> = {
 
         <div class="reference-opening-copy">
           <p>MD Anik Hasan · Bangladesh</p>
-          <h1 id="home-title">Web and software developer.</h1>
+          <h1 id="home-title">MD Anik Hasan: Web, WebGL, and Windows Software Developer</h1>
         </div>
       </div>
     </section>
@@ -332,6 +371,7 @@ const bengaliArticleTitles: Record<string, string> = {
                 base: `/media/projects/${project.id}`,
                 width: 1600,
                 height: 900,
+                alt: `${project.data.title}, ${project.data.kind} preview`,
               };
               return (
                 <li
@@ -356,7 +396,7 @@ const bengaliArticleTitles: Record<string, string> = {
                         src={`${media.base}-1600.webp`}
                         width={media.width}
                         height={media.height}
-                        alt={`${project.data.title}, ${project.data.kind} preview`}
+                        alt={media.alt}
                         loading="lazy"
                         decoding="async"
                       />
@@ -644,7 +684,7 @@ const bengaliArticleTitles: Record<string, string> = {
             data-contact-video
             width="800"
             height="800"
-            poster="/media/contact/working-contact-poster.webp"
+            data-poster="/media/contact/working-contact-poster.webp"
             loop
             muted
             playsinline
@@ -681,8 +721,63 @@ const bengaliArticleTitles: Record<string, string> = {
   <script>
     import '../scripts/reference-opening-locked';
     import '../scripts/home-state';
-    import '../scripts/material-color-picker';
-    import '../scripts/light-chapters';
-    import '../scripts/contact-invitation';
+
+    // Reserve sticky scroll height synchronously before dynamically loading below-the-fold modules.
+    const lightRoot = document.querySelector<HTMLElement>('[data-light-chapters]');
+    if (lightRoot) {
+      lightRoot.dataset.serviceEnhanced = 'true';
+      let lightLoaded = false;
+      const loadLight = () => {
+        if (lightLoaded) return;
+        lightLoaded = true;
+        void import('../scripts/light-chapters');
+      };
+      if (window.scrollY > window.innerHeight * 2.5) {
+        loadLight();
+      } else if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          ([entry]) => {
+            if (!entry?.isIntersecting) return;
+            io.disconnect();
+            loadLight();
+          },
+          { rootMargin: '160% 0px' },
+        );
+        io.observe(lightRoot);
+      } else {
+        loadLight();
+      }
+    }
+
+    const contactEl = document.querySelector<HTMLElement>('.home-contact');
+    if (contactEl && 'IntersectionObserver' in window) {
+      const cio = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry?.isIntersecting) return;
+          cio.disconnect();
+          void import('../scripts/contact-invitation');
+        },
+        { rootMargin: '120% 0px' },
+      );
+      cio.observe(contactEl);
+    }
+
+    let pickerLoaded = false;
+    const loadPicker = () => {
+      if (pickerLoaded) return;
+      pickerLoaded = true;
+      void import('../scripts/material-color-picker');
+    };
+    const colorToggle = document.querySelector<HTMLElement>('[data-color-toggle]');
+    colorToggle?.addEventListener('pointerdown', loadPicker, { once: true, passive: true });
+    colorToggle?.addEventListener('focus', loadPicker, { once: true });
+    const winIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof winIdle.requestIdleCallback === 'function') {
+      winIdle.requestIdleCallback(loadPicker, { timeout: 2800 });
+    } else {
+      window.setTimeout(loadPicker, 1800);
+    }
   </script>
 </BaseLayout>

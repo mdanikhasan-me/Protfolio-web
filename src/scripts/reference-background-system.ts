@@ -7,7 +7,7 @@ import {
   ANIK_PATH_K,
   ANIK_PATH_N,
 } from '../lib/anik-glyphs';
-import { noiseFragmentShader, selectFloatRenderTargetType } from './noise-shader';
+import { noiseFragmentShader, selectHalfFloatRenderTargetType } from './noise-shader';
 
 type PatternIndex = 0 | 1 | 2;
 
@@ -18,6 +18,9 @@ export interface ReferenceBackgroundSystem {
   group: THREE.Group;
   noiseTexture: THREE.Texture;
   setProjectTextures: (textures: readonly THREE.Texture[]) => void;
+  setProjectTextureAt: (index: number, total: number, texture: THREE.Texture) => void;
+  warmUpQuadtree: (index: number) => void;
+  warmUpPattern: (index: 0 | 1 | 2) => Promise<void>;
   setWorksTitle: (texture: THREE.Texture, progress: number) => void;
   setOutro: (progress: number) => void;
   update: (
@@ -693,6 +696,7 @@ function createPatternTarget(
 export function createReferenceBackgroundSystem(
   renderer: THREE.WebGLRenderer,
   noiseTimeOffset = REFERENCE_NOISE_TIME_OFFSET,
+  halfRateNoise = false,
 ): ReferenceBackgroundSystem {
   const group = new THREE.Group();
   group.name = 'desktop-opening-background';
@@ -700,7 +704,8 @@ export function createReferenceBackgroundSystem(
   const blackTexture = createBlackTexture();
   const wordmarkTexture = createIdentityTextures();
   wordmarkTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const noiseTarget = createPatternTarget(64, 64, selectFloatRenderTargetType(renderer));
+  // HalfFloat (16-bit) cuts TBDR mobile memory bandwidth in half vs 32-bit Float without banding.
+  const noiseTarget = createPatternTarget(64, 64, selectHalfFloatRenderTargetType(renderer));
   const patternTargets = [
     createPatternTarget(),
     createPatternTarget(),
@@ -802,10 +807,24 @@ export function createReferenceBackgroundSystem(
     depthWrite: true,
   });
   const quadtreeSeeds = [0x1a2b3c4d, 0x2b3c4d5e, 0x3c4d5e6f, 0x4d5e6f70] as const;
-  // Single balanced quadtree geometry set (~13k-16k tris across desktop & mobile;
-  // removes the legacy densityOffset=1 bug that pushed 61k tris onto mobile GPUs).
-  const quadtreeGeometries = quadtreeSeeds.map((seed) => createQuadtreeGeometry(seed));
-  const tileMesh = new THREE.Mesh(quadtreeGeometries[0], tileMaterial);
+  // Build only the initial quadtree layout at boot (-75% startup geometry CPU);
+  // remaining 3 layouts build lazily one per idle frame.
+  const quadtreeGeometries: Array<THREE.InstancedBufferGeometry | null> = [
+    createQuadtreeGeometry(quadtreeSeeds[0]),
+    null,
+    null,
+    null,
+  ];
+  const ensureQuadtree = (index: number): THREE.InstancedBufferGeometry => {
+    const safeIndex = Math.max(0, Math.min(quadtreeSeeds.length - 1, index));
+    let existing = quadtreeGeometries[safeIndex];
+    if (!existing) {
+      existing = createQuadtreeGeometry(quadtreeSeeds[safeIndex]!);
+      quadtreeGeometries[safeIndex] = existing;
+    }
+    return existing;
+  };
+  const tileMesh = new THREE.Mesh(quadtreeGeometries[0]!, tileMaterial);
   tileMesh.name = 'quadtree-display';
   tileMesh.frustumCulled = false;
   tileMesh.renderOrder = 0;
@@ -842,19 +861,21 @@ export function createReferenceBackgroundSystem(
   crossMesh.renderOrder = 2;
   group.add(crossMesh);
 
-  let projectColorTextures: THREE.CanvasTexture[] = [];
+  let projectColorTextures: Array<THREE.CanvasTexture | null> = [];
   let activeProjectTextureIndex = -1;
 
   const setProjectTexturePair = (progress: number) => {
-    if (projectColorTextures.length === 0) return;
-    const maximumIndex = projectColorTextures.length - 1;
+    const readyCount = projectColorTextures.length;
+    if (readyCount === 0) return;
+    const maximumIndex = readyCount - 1;
     const pageIndex = Math.max(0, Math.floor(progress));
     const currentIndex = Math.min(maximumIndex, Math.max(0, pageIndex - 1));
     const nextIndex = Math.min(maximumIndex, pageIndex);
-    const pairKey = currentIndex * projectColorTextures.length + nextIndex;
+    const currentTexture = projectColorTextures[currentIndex] ?? projectColorTextures.find(Boolean);
+    const nextTexture = projectColorTextures[nextIndex] ?? currentTexture;
+    if (!currentTexture || !nextTexture) return;
+    const pairKey = currentIndex * readyCount + nextIndex;
     if (pairKey === activeProjectTextureIndex) return;
-    const currentTexture = projectColorTextures[currentIndex]!;
-    const nextTexture = projectColorTextures[nextIndex]!;
     tileUniforms.uProjectCurrent.value = currentTexture;
     tileUniforms.uProjectNext.value = nextTexture;
     tileUniforms.uProjectCurrentAspect.value = currentTexture.userData.projectAspect as number;
@@ -862,80 +883,99 @@ export function createReferenceBackgroundSystem(
     activeProjectTextureIndex = pairKey;
   };
 
+  const deriveProjectColorTexture = (sourceTexture: THREE.Texture): THREE.CanvasTexture => {
+    const sourceImage = sourceTexture.image as CanvasImageSource & {
+      width?: number;
+      height?: number;
+    };
+    const sourceWidth = Math.max(1, sourceImage.width ?? 16);
+    const sourceHeight = Math.max(1, sourceImage.height ?? 9);
+    const sourceAspect = sourceWidth / sourceHeight;
+    const canvas = document.createElement('canvas');
+    // 256x256 cuts getImageData CPU readback 4x while staying identical behind the 5-tap blur + LED dots.
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Unable to derive project color field');
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+    const field = context.getImageData(0, 0, canvas.width, canvas.height);
+    const valueHistogram = new Uint32Array(256);
+    let totalValue = 0;
+    const data = field.data;
+    for (let offset = 0; offset < data.length; offset += 4) {
+      const value = Math.max(data[offset]!, data[offset + 1]!, data[offset + 2]!);
+      valueHistogram[value] = valueHistogram[value]! + 1;
+      totalValue += value;
+    }
+    const pixelCount = canvas.width * canvas.height;
+    const meanValue = totalValue / (255 * pixelCount);
+    let exposure = 1;
+    if (meanValue > 0 && meanValue < 0.5) {
+      let lower = 1;
+      let upper = 6;
+      for (let iteration = 0; iteration < 10; iteration += 1) {
+        exposure = (lower + upper) * 0.5;
+        let exposedValue = 0;
+        for (let value = 1; value < valueHistogram.length; value += 1) {
+          const normalized = value / 255;
+          exposedValue += (valueHistogram[value]! * normalized) / (normalized + (1 - normalized) / exposure);
+        }
+        if (exposedValue / pixelCount < 0.5) lower = exposure;
+        else upper = exposure;
+      }
+    }
+    if (exposure > 1) {
+      const invExp = 1 / exposure;
+      for (let offset = 0; offset < data.length; offset += 4) {
+        const value = Math.max(data[offset]!, data[offset + 1]!, data[offset + 2]!) / 255;
+        const gain = 1 / (value + (1 - value) * invExp);
+        data[offset] = data[offset]! * gain;
+        data[offset + 1] = data[offset + 1]! * gain;
+        data[offset + 2] = data[offset + 2]! * gain;
+      }
+      context.putImageData(field, 0, 0);
+    }
+    const colorTexture = new THREE.CanvasTexture(canvas);
+    colorTexture.colorSpace = THREE.NoColorSpace;
+    colorTexture.minFilter = THREE.LinearFilter;
+    colorTexture.magFilter = THREE.LinearFilter;
+    colorTexture.generateMipmaps = false;
+    colorTexture.userData.projectAspect = sourceAspect;
+    colorTexture.needsUpdate = true;
+    return colorTexture;
+  };
+
+  const setProjectTextureAt = (index: number, total: number, sourceTexture: THREE.Texture) => {
+    if (projectColorTextures.length !== total) {
+      projectColorTextures.forEach((t) => t?.dispose());
+      projectColorTextures = Array.from({ length: total }, () => null);
+    }
+    projectColorTextures[index]?.dispose();
+    const derived = deriveProjectColorTexture(sourceTexture);
+    renderer.initTexture(derived);
+    projectColorTextures[index] = derived;
+    activeProjectTextureIndex = -1;
+    tileUniforms.uProjectCount.value = Math.max(1, total);
+    tileUniforms.uProjectTextureReady.value = 1;
+    setProjectTexturePair(renderedProjectProgress);
+  };
+
   const setProjectTextures = (textures: readonly THREE.Texture[]) => {
-    projectColorTextures.forEach((texture) => texture.dispose());
-    projectColorTextures = textures.map((sourceTexture) => {
-      const sourceImage = sourceTexture.image as CanvasImageSource & {
-        width?: number;
-        height?: number;
-      };
-      const sourceWidth = Math.max(1, sourceImage.width ?? 16);
-      const sourceHeight = Math.max(1, sourceImage.height ?? 9);
-      const sourceAspect = sourceWidth / sourceHeight;
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Unable to derive project color field');
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = 'high';
-      // The production pass first resamples into a square target, then restores the original
-      // aspect while the wall samples it. Cropping here would apply the cover transform twice.
-      context.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
-      // The wall's LED mask and falloff are tuned for bright artwork. Dark UI previews need
-      // exposure in this derived light field or their colors disappear behind the cards.
-      // Do this once on load, independently for each image, so scrolling cannot pump exposure.
-      const field = context.getImageData(0, 0, canvas.width, canvas.height);
-      const valueHistogram = new Uint32Array(256);
-      let totalValue = 0;
-      for (let offset = 0; offset < field.data.length; offset += 4) {
-        const value = Math.max(field.data[offset]!, field.data[offset + 1]!, field.data[offset + 2]!);
-        valueHistogram[value] = valueHistogram[value]! + 1;
-        totalValue += value;
-      }
-      const meanValue = totalValue / (255 * canvas.width * canvas.height);
-      let exposure = 1;
-      if (meanValue > 0 && meanValue < 0.5) {
-        let lower = 1;
-        let upper = 6;
-        // Solve against the actual histogram, since a linear average-based gain still leaves
-        // charcoal UI artwork almost black after the wall's falloff. Bound the shadow lift.
-        for (let iteration = 0; iteration < 12; iteration += 1) {
-          exposure = (lower + upper) * 0.5;
-          let exposedValue = 0;
-          for (let value = 1; value < valueHistogram.length; value += 1) {
-            const normalized = value / 255;
-            exposedValue += valueHistogram[value]! * normalized /
-              (normalized + (1 - normalized) / exposure);
-          }
-          if (exposedValue / (canvas.width * canvas.height) < 0.5) lower = exposure;
-          else upper = exposure;
-        }
-      }
-      if (exposure > 1) {
-        for (let offset = 0; offset < field.data.length; offset += 4) {
-          const value = Math.max(field.data[offset]!, field.data[offset + 1]!, field.data[offset + 2]!) / 255;
-          // A shared RGB gain preserves hue; this shoulder keeps white at white without clipping.
-          const gain = 1 / (value + (1 - value) / exposure);
-          field.data[offset] = field.data[offset]! * gain;
-          field.data[offset + 1] = field.data[offset + 1]! * gain;
-          field.data[offset + 2] = field.data[offset + 2]! * gain;
-        }
-        context.putImageData(field, 0, 0);
-      }
-      const colorTexture = new THREE.CanvasTexture(canvas);
-      colorTexture.colorSpace = THREE.NoColorSpace;
-      colorTexture.minFilter = THREE.LinearFilter;
-      colorTexture.magFilter = THREE.LinearFilter;
-      colorTexture.generateMipmaps = false;
-      colorTexture.userData.projectAspect = sourceAspect;
-      colorTexture.needsUpdate = true;
-      return colorTexture;
-    });
+    projectColorTextures.forEach((texture) => texture?.dispose());
+    projectColorTextures = textures.map((sourceTexture) => deriveProjectColorTexture(sourceTexture));
     activeProjectTextureIndex = -1;
     tileUniforms.uProjectCount.value = Math.max(1, projectColorTextures.length);
     tileUniforms.uProjectTextureReady.value = projectColorTextures.length > 0 ? 1 : 0;
     setProjectTexturePair(0);
+  };
+
+  const warmUpPattern = async (index: PatternIndex) => {
+    const previousMat = proceduralMesh.material;
+    proceduralMesh.material = patternMaterials[index];
+    await renderer.compileAsync(proceduralScene, proceduralCamera);
+    proceduralMesh.material = previousMat;
   };
 
   let layoutIndex = 0;
@@ -943,9 +983,8 @@ export function createReferenceBackgroundSystem(
   let nextPattern: PatternIndex = 0;
   let transitionStart = 0;
   let transitionDuration = 0;
-  // Seeded, balanced pattern order derived from the 120-fps reference recording:
-  // greet on cool sapphire/emerald (0), then move through indigo-violet/cyan/coral (2) and
-  // monochrome contour bands (1) without repeating back-to-back or playing the rejected 360° flip.
+  // Seeded, balanced pattern order: greet on cool sapphire/emerald (0), then move through
+  // indigo-violet/cyan/coral (2) and monochrome contour bands (1) without repeating back-to-back.
   const patternCycle: readonly PatternIndex[] = [2, 1, 2, 0, 2, 1, 0, 2, 1, 2];
   let patternCycleCursor = 0;
   const patternRandom = createSeededRandom(0x50414e4c);
@@ -1003,7 +1042,10 @@ export function createReferenceBackgroundSystem(
     transitionDuration = duration;
   };
 
+  let noiseFrameTick = 0;
   const renderNoiseTarget = (elapsed: number) => {
+    noiseFrameTick += 1;
+    if (halfRateNoise && noiseFrameTick > 1 && (noiseFrameTick & 1) === 0) return;
     const proceduralElapsed = elapsed + noiseTimeOffset;
     const previousTarget = renderer.getRenderTarget();
     noiseUniforms.uTime.value = proceduralElapsed;
@@ -1082,8 +1124,8 @@ export function createReferenceBackgroundSystem(
 
     if (elapsed >= nextLiveLayoutTime) {
       if (opening && tileUniforms.uPatternMix.value >= 1) {
-        layoutIndex = Math.floor(patternRandom() * quadtreeGeometries.length);
-        tileMesh.geometry = quadtreeGeometries[layoutIndex]!;
+        layoutIndex = Math.floor(patternRandom() * quadtreeSeeds.length);
+        tileMesh.geometry = ensureQuadtree(layoutIndex);
       }
       nextLiveLayoutTime = elapsed + 4;
     }
@@ -1164,7 +1206,7 @@ export function createReferenceBackgroundSystem(
 
   const dispose = () => {
     group.remove(tileMesh, gridMesh, crossMesh);
-    quadtreeGeometries.forEach((geometry) => geometry.dispose());
+    quadtreeGeometries.forEach((geometry) => geometry?.dispose());
     tileMaterial.dispose();
     gridGeometry.dispose();
     gridMaterial.dispose();
@@ -1176,7 +1218,7 @@ export function createReferenceBackgroundSystem(
     noiseTarget.dispose();
     patternTargets.forEach((target) => target.dispose());
     wordmarkTexture.dispose();
-    projectColorTextures.forEach((texture) => texture.dispose());
+    projectColorTextures.forEach((texture) => texture?.dispose());
     blackTexture.dispose();
   };
 
@@ -1184,6 +1226,11 @@ export function createReferenceBackgroundSystem(
     group,
     noiseTexture: noiseTarget.texture,
     setProjectTextures,
+    setProjectTextureAt,
+    warmUpQuadtree: (index: number) => {
+      ensureQuadtree(index);
+    },
+    warmUpPattern,
     setWorksTitle: (texture, progress) => {
       tileUniforms.uWorksTitle.value = texture;
       tileUniforms.uWorksTitleProgress.value = progress;

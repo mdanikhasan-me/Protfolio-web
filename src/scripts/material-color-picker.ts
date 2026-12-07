@@ -156,3 +156,5 @@ if (toggle && panel && area && cursor && hueInput && colorInput && swatch && rea
   );
   render();
 }
+
+export {};

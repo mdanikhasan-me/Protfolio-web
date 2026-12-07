@@ -10,6 +10,15 @@ import {
   smoothstep,
 } from '../lib/anik-glyphs';
 import { loadCardScreenGeometry, loadIdentityGeometry } from '../lib/glb-loader';
+import {
+  computeOptimalDpr,
+  computeRefractionSize,
+  createSeamlessNoiseTexture,
+  detectGpuTier,
+  waitForIdle,
+  yieldAfterPaint,
+  yieldToFrame,
+} from '../lib/gpu-tier';
 import { referenceMotionState } from '../lib/reference-motion-state';
 import { advancePointerRotation, pointerBlend } from '../lib/pointer-rotation';
 import { createQuaternionDisplaySync } from '../lib/quaternion-display';
@@ -27,8 +36,36 @@ const resetButton = world?.querySelector<HTMLButtonElement>('[data-reference-res
 const rotationGizmo = world?.querySelector<HTMLButtonElement>('[data-reference-gizmo]');
 const controllerPanel = world?.querySelector<HTMLElement>('.reference-telemetry-right');
 const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
-const coarsePointer = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const gpuTier = detectGpuTier();
+const coarsePointer = gpuTier.isTouch;
 const pointerEffectsEnabled = !coarsePointer;
+
+const loaderOverlay = document.getElementById('loading-overlay');
+const loaderBar = loaderOverlay?.querySelector<HTMLElement>('[data-loader-bar]') ?? null;
+const loaderPct = loaderOverlay?.querySelector<HTMLElement>('[data-loader-pct]') ?? null;
+let loaderDismissed = false;
+
+function setLoaderProgress(percent: number) {
+  if (!loaderOverlay || loaderDismissed) return;
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  if (loaderBar) loaderBar.style.transform = `scaleX(${(clamped / 100).toFixed(3)})`;
+  if (loaderPct) loaderPct.textContent = `${String(clamped).padStart(2, '0')}%`;
+}
+
+function dismissLoader(immediate = false) {
+  if (!loaderOverlay || loaderDismissed) return;
+  loaderDismissed = true;
+  setLoaderProgress(100);
+  if (immediate) {
+    loaderOverlay.setAttribute('data-hidden', 'true');
+    loaderOverlay.hidden = true;
+    return;
+  }
+  loaderOverlay.setAttribute('data-hidden', 'true');
+  window.setTimeout(() => {
+    loaderOverlay.hidden = true;
+  }, 560);
+}
 
 type ProjectSource = {
   media: string;
@@ -70,6 +107,7 @@ const glassFragmentShader = `
   precision highp float;
 
   uniform sampler2D uScene;
+  uniform sampler2D uGlassNoise;
   uniform samplerCube uEnvironment;
   uniform vec2 uResolution;
   uniform float uTime;
@@ -84,64 +122,21 @@ const glassFragmentShader = `
   varying vec3 vViewNormal;
   varying vec3 vViewPosition;
 
-  // Continuous 3D Ashima simplex noise (matches noise-shader.ts) evaluated directly in object
-  // space so the frosted-ice marbling has zero UV seams and zero mirror-symmetry folds at any
-  // noiseScale (0.1..20.0) across front, back, and angled side walls.
-  vec3 mod289v3(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec4 mod289v4(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec4 permute(vec4 x) { return mod289v4(((x * 34.0) + 1.0) * x); }
-  vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
-
-  float snoise3D(vec3 v) {
-    const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
-    const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
-    vec3 i = floor(v + dot(v, C.yyy));
-    vec3 x0 = v - i + dot(i, C.xxx);
-    vec3 g = step(x0.yzx, x0.xyz);
-    vec3 l = 1.0 - g;
-    vec3 i1 = min(g.xyz, l.zxy);
-    vec3 i2 = max(g.xyz, l.zxy);
-    vec3 x1 = x0 - i1 + C.xxx;
-    vec3 x2 = x0 - i2 + C.yyy;
-    vec3 x3 = x0 - D.yyy;
-    i = mod289v3(i);
-    vec4 p = permute(
-      permute(
-        permute(i.z + vec4(0.0, i1.z, i2.z, 1.0)) +
-          i.y + vec4(0.0, i1.y, i2.y, 1.0)
-      ) + i.x + vec4(0.0, i1.x, i2.x, 1.0)
-    );
-    float n_ = 0.142857142857;
-    vec3 ns = n_ * D.wyz - D.xzx;
-    vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
-    vec4 x_ = floor(j * ns.z);
-    vec4 y_ = floor(j - 7.0 * x_);
-    vec4 x = x_ * ns.x + ns.yyyy;
-    vec4 y = y_ * ns.x + ns.yyyy;
-    vec4 h = 1.0 - abs(x) - abs(y);
-    vec4 b0 = vec4(x.xy, y.xy);
-    vec4 b1 = vec4(x.zw, y.zw);
-    vec4 s0 = floor(b0) * 2.0 + 1.0;
-    vec4 s1 = floor(b1) * 2.0 + 1.0;
-    vec4 sh = -step(h, vec4(0.0));
-    vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
-    vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
-    vec3 p0 = vec3(a0.xy, h.x);
-    vec3 p1 = vec3(a0.zw, h.y);
-    vec3 p2 = vec3(a1.xy, h.z);
-    vec3 p3 = vec3(a1.zw, h.w);
-    vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
-    p0 *= norm.x;
-    p1 *= norm.y;
-    p2 *= norm.z;
-    p3 *= norm.w;
-    vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
-    m = m * m;
-    return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+  // Trig-free hash avoids slow sin() ALU and 16-bit banding on mobile GPUs.
+  float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
   }
 
-  float random(vec2 coordinate) {
-    return fract(sin(dot(coordinate, vec2(12.9898, 78.233))) * 43758.5453);
+  // Triplanar sampling of a seamlessly periodic RGBA gradient-noise texture in object space:
+  // single texture read on flat front/back faces, seamless blend on bevels, zero 3D noise ALU.
+  vec4 sampleGlassNoise(vec3 p, vec3 weights) {
+    vec4 acc = vec4(0.0);
+    if (weights.z > 0.01) acc += texture2D(uGlassNoise, p.xy) * weights.z;
+    if (weights.x > 0.01) acc += texture2D(uGlassNoise, p.zy) * weights.x;
+    if (weights.y > 0.01) acc += texture2D(uGlassNoise, p.xz) * weights.y;
+    return acc;
   }
 
   float distributionGGX(float normalDotHalf, float roughness) {
@@ -168,39 +163,61 @@ const glassFragmentShader = `
     vec3 viewNormal = normalize(vViewNormal);
     vec3 viewDirection = normalize(vViewPosition);
 
-    // Domain-warped organic frosted-ice roughness without repeating tile seams
-    // or mirror-symmetry artifacts.
+    // Domain-warped organic frosted-ice roughness without UV seams or mirror folds.
     vec3 objectExtent = max(uObjectBoundsMax - uObjectBoundsMin, vec3(0.0001));
     float isotropicSpan = max(objectExtent.x, objectExtent.y);
     vec3 p = (vObjectPosition - uObjectBoundsMin) / isotropicSpan;
-    float t = uTime * 0.08;
-    vec3 scaledP = p * (uNoiseScale * 0.56);
-    float warpX = snoise3D(scaledP + vec3(3.1, 7.4, t));
-    float warpY = snoise3D(scaledP + vec3(19.7, 2.3, t + 4.2));
-    float cloud = snoise3D(p * 1.45 + vec3(warpX, warpY, (warpX - warpY) * 0.35) * 1.15 + vec3(0.0, 0.0, t * 0.6)) * 0.5 + 0.5;
-    float roughness = smoothstep(0.30, 0.78, cloud) * uRoughness;
+    vec3 triW = abs(normalize(vObjectNormal));
+    triW = triW * triW * triW;
+    triW /= max(triW.x + triW.y + triW.z, 0.0001);
+
+    float t = uTime * 0.014;
+    vec2 warp = sampleGlassNoise(
+      p * (uNoiseScale * 0.14) + vec3(t, t * 0.61, t * 0.37),
+      triW
+    ).rg * 2.0 - 1.0;
+    vec4 cloudSample = sampleGlassNoise(
+      p * 0.48 + vec3(warp, (warp.x - warp.y) * 0.4) * 0.28 + vec3(-t * 0.45, t * 0.32, t * 0.22),
+      triW
+    );
+    float cloud = cloudSample.b * 0.7 + cloudSample.a * 0.3;
+    float roughness = smoothstep(0.28, 0.72, cloud) * uRoughness;
 
     float refractPower = 0.10;
     vec2 refractNormal = viewNormal.xy * (1.0 - viewNormal.z * 0.7);
     vec3 refractedColor = vec3(0.0);
+    vec2 seedBase = gl_FragCoord.xy * 0.37;
 
-    for (int index = 0; index < 8; index++) {
-      float sampleIndex = float(index);
-      float slide = 0.005 + random(screenUv + sampleIndex * 0.2) * 0.007;
-      vec2 roughnessDirection = vec2(
-        random(screenUv + sampleIndex * 0.1) - 0.5,
-        random(screenUv + sampleIndex * 0.2) - 0.5
-      ) * roughness * 0.30;
-      vec2 uvR = roughnessDirection + screenUv - refractNormal * (refractPower + slide * 1.0);
-      vec2 uvG = roughnessDirection + screenUv - refractNormal * (refractPower + slide * 2.0);
-      vec2 uvB = roughnessDirection + screenUv - refractNormal * (refractPower + slide * 4.0);
-      refractedColor += vec3(
-        texture2D(uScene, uvR).r,
-        texture2D(uScene, uvG).g,
-        texture2D(uScene, uvB).b
-      ) * 0.9;
+    if (roughness < 0.004) {
+      // Lossless fast path on crystal-clear glass facets (2 dispersed RGB taps instead of 8).
+      for (int index = 0; index < 2; index++) {
+        float fi = float(index);
+        float slide = 0.005 + hash21(seedBase + vec2(fi * 17.3, fi * 9.1)) * 0.007;
+        refractedColor += vec3(
+          texture2D(uScene, screenUv - refractNormal * (refractPower + slide * 1.0)).r,
+          texture2D(uScene, screenUv - refractNormal * (refractPower + slide * 2.0)).g,
+          texture2D(uScene, screenUv - refractNormal * (refractPower + slide * 4.0)).b
+        ) * 0.9;
+      }
+      refractedColor *= 0.5;
+    } else {
+      for (int index = 0; index < GLASS_SAMPLES; index++) {
+        float fi = float(index);
+        float h1 = hash21(seedBase + vec2(fi * 13.7, fi * 29.3));
+        float h2 = hash21(seedBase + vec2(fi * 41.1, fi * 7.9));
+        float slide = 0.005 + h2 * 0.007;
+        vec2 roughnessDirection = (vec2(h1, h2) - 0.5) * roughness * 0.30;
+        vec2 uvR = roughnessDirection + screenUv - refractNormal * (refractPower + slide * 1.0);
+        vec2 uvG = roughnessDirection + screenUv - refractNormal * (refractPower + slide * 2.0);
+        vec2 uvB = roughnessDirection + screenUv - refractNormal * (refractPower + slide * 4.0);
+        refractedColor += vec3(
+          texture2D(uScene, uvR).r,
+          texture2D(uScene, uvG).g,
+          texture2D(uScene, uvB).b
+        ) * 0.9;
+      }
+      refractedColor /= float(GLASS_SAMPLES);
     }
-    refractedColor /= 8.0;
     vec3 color = refractedColor;
 
     vec3 lightDirection = normalize(vec3(-1.0, 0.8, -1.0));
@@ -605,12 +622,7 @@ function loadTexture(loader: THREE.TextureLoader, source: string) {
       (texture) => {
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.magFilter = THREE.LinearFilter;
-        // The authored project exports are deliberately 16:9, but their 1600x900 and
-        // 960x540 dimensions are not powers of two. Asking WebGL to allocate/generate
-        // mipmaps for those images produces GL_INVALID_VALUE/GL_INVALID_OPERATION on
-        // mobile GPUs and can leave the gallery surface black. Keep the same linear
-        // sampling quality while selecting the mipmapped path only when it is valid.
-        const image = texture.image as { width?: number; height?: number } | undefined;
+        const image = texture.image as (HTMLImageElement & { width?: number; height?: number }) | undefined;
         const isPowerOfTwo = (value: number) => value > 0 && (value & (value - 1)) === 0;
         const width = image?.width ?? 0;
         const height = image?.height ?? 0;
@@ -621,6 +633,10 @@ function loadTexture(loader: THREE.TextureLoader, source: string) {
         texture.generateMipmaps = canGenerateMipmaps;
         texture.wrapS = THREE.ClampToEdgeWrapping;
         texture.wrapT = THREE.ClampToEdgeWrapping;
+        if (image && typeof image.decode === 'function') {
+          void image.decode().catch(() => undefined).then(() => resolve(texture));
+          return;
+        }
         resolve(texture);
       },
       undefined,
@@ -676,11 +692,21 @@ async function startReferenceWorld(
   };
   addEventListener('pagehide', abortPreload);
 
-  const wordTextureWidth = 2048;
+  const skipIntroLoader = reducedMotionQuery.matches || scrollY > 40;
+  if (skipIntroLoader) dismissLoader(true);
+  else setLoaderProgress(14);
+
+  // Kick off core hero network downloads immediately in parallel BEFORE WebGL context creation.
+  const identityGeoPrefetch = loadIdentityGeometry();
+  const studioEnvironmentTexturePromise = loadStudioEnvironmentTexture();
+  // Yield strictly past the first committed paint so the inline ANIK loader renders immediately (fast FCP).
+  await yieldAfterPaint();
+  if (abortedBeforeReady) return;
+  setLoaderProgress(28);
+
+  const wordTextureWidth = gpuTier.isLegacy ? 1024 : 2048;
   const renderer = new THREE.WebGLRenderer({
     canvas: outputCanvas,
-    // The initial transparent buffer reveals a neutral black stage while assets
-    // compile; the first rendered scene replaces it without a placeholder-grid flash.
     alpha: true,
     antialias: false,
     powerPreference: 'high-performance',
@@ -691,6 +717,14 @@ async function startReferenceWorld(
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.setClearColor(0x020109, 0);
+  // Enable non-blocking shader compilation when supported by the GPU driver (e.g. Safari/ANGLE).
+  renderer.getContext().getExtension('KHR_parallel_shader_compile');
+  await yieldToFrame();
+  if (abortedBeforeReady) {
+    renderer.dispose();
+    return;
+  }
+  setLoaderProgress(42);
 
   const baseScene = new THREE.Scene();
   baseScene.background = new THREE.Color(0x020109);
@@ -707,8 +741,15 @@ async function startReferenceWorld(
   camera.updateMatrix();
   camera.matrixAutoUpdate = false;
 
-  const openingBackground = createReferenceBackgroundSystem(renderer);
+  const openingBackground = createReferenceBackgroundSystem(renderer, 70.5, gpuTier.isLegacy);
   baseScene.add(openingBackground.group);
+  await yieldToFrame();
+  if (abortedBeforeReady) {
+    openingBackground.dispose();
+    renderer.dispose();
+    return;
+  }
+  setLoaderProgress(56);
 
   // Keep ANIK as the large environmental word behind the refractive identity. The wall shader
   // still supplies its smaller picture-indexed motifs, while this plane preserves the authored
@@ -776,22 +817,19 @@ async function startReferenceWorld(
     magFilter: THREE.LinearFilter,
     depthBuffer: true,
   });
-  // Aspect-matched 768x432 8-bit refraction buffer (~331k px) keeps clear-glass LED grid
-  // crossbars and ANIK strokes equally sharp horizontally and vertically.
-  const backgroundTarget = new THREE.WebGLRenderTarget(768, 432, {
+  // Resized dynamically in resize() to match exact portrait or landscape aspect ratio.
+  const backgroundTarget = new THREE.WebGLRenderTarget(512, 512, {
     type: THREE.UnsignedByteType,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     depthBuffer: false,
   });
-  // Refraction deliberately samples beyond the screen edges. The live material wraps those
-  // samples back into the chamber; clamping them produces the solid rectangular edge slabs that
-  // appeared during pointer motion.
   backgroundTarget.texture.wrapS = THREE.RepeatWrapping;
   backgroundTarget.texture.wrapT = THREE.RepeatWrapping;
-  const studioEnvironmentTexturePromise = loadStudioEnvironmentTexture();
+  const glassNoiseTexture = createSeamlessNoiseTexture(128);
   const glassUniforms = {
     uScene: { value: backgroundTarget.texture },
+    uGlassNoise: { value: glassNoiseTexture },
     uEnvironment: { value: null as THREE.CubeTexture | null },
     uResolution: { value: new THREE.Vector2(1, 1) },
     uTime: { value: 70.5 },
@@ -802,6 +840,7 @@ async function startReferenceWorld(
     uObjectBoundsMax: { value: new THREE.Vector3(4.272865, 3.987541, 1.385) },
   };
   const glassMaterial = new THREE.ShaderMaterial({
+    defines: { GLASS_SAMPLES: gpuTier.glassSamples },
     uniforms: glassUniforms,
     vertexShader: glassVertexShader,
     fragmentShader: glassFragmentShader,
@@ -836,9 +875,11 @@ async function startReferenceWorld(
     glassUniforms.uMaterialColor.value.set(r, g, b);
     return `{r: ${r}, g: ${g}, b: ${b}}`;
   });
-  const identityPromise = loadIdentity(glassMaterial);
+  const identityPromise = identityGeoPrefetch.then(() => loadIdentity(glassMaterial));
 
-  const useCompactMedia = innerWidth <= 820;
+  // Keep full 1600w assets on desktop AND modern high-DPR Retina phones; use 960w on low-end/1x phones.
+  const useCompactMedia =
+    gpuTier.isLegacy || (innerWidth <= 820 && (window.devicePixelRatio || 1) < 2);
   const projectSources = Array.from(document.querySelectorAll<HTMLElement>('[data-curve-card]'))
     .map((card) => {
       const desktopMedia = card.dataset.projectMedia ?? '';
@@ -855,58 +896,11 @@ async function startReferenceWorld(
   galleryGroup.position.set(0, 0, 0);
   galleryGroup.matrixAutoUpdate = false;
   galleryScene.add(galleryGroup);
-  const galleryGeometryPromise = loadCardScreenGeometry().catch(() => createGalleryGlassGeometry());
   let galleryGeometry: THREE.BufferGeometry | null = null;
   const projectTextureLoader = new THREE.TextureLoader();
-  const projectAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+  const projectAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), gpuTier.isLegacy ? 2 : 4);
   const galleryVisuals: GalleryVisual[] = [];
-  const galleryVisualsPromise = Promise.allSettled(
-    projectSources.map(async (project) => {
-      const [texture, cardGeo, envTexture] = await Promise.all([
-        loadTexture(projectTextureLoader, project.media),
-        galleryGeometryPromise,
-        studioEnvironmentTexturePromise,
-      ]);
-      galleryGeometry = cardGeo;
-      texture.anisotropy = projectAnisotropy;
-      texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
-      texture.needsUpdate = true;
-      const textureImage = texture.image as { width?: number; height?: number };
-      const textureAspect =
-        Math.max(1, textureImage.width ?? 16) / Math.max(1, textureImage.height ?? 9);
-      const material = new THREE.ShaderMaterial({
-        uniforms: {
-          uMap: { value: texture },
-          uEnvironment: { value: envTexture },
-          uTextureAspect: { value: textureAspect },
-          uOpacity: { value: 0 },
-          uHover: { value: 0 },
-        },
-        vertexShader: galleryVertexShader,
-        fragmentShader: galleryFragmentShader,
-        transparent: true,
-        // Depth-test each 3D beveled card cleanly after clearing depth on compositeTarget
-        // so the background identity never punches through foreground project slabs.
-        depthTest: true,
-        depthWrite: true,
-        side: THREE.FrontSide,
-      });
-      const mesh = new THREE.Mesh(cardGeo, material);
-      mesh.visible = false;
-      mesh.renderOrder = 30;
-      return { mesh, material, route: project.route, texture };
-    }),
-  ).then((results) => {
-    const visuals: GalleryVisual[] = [];
-    results.forEach((result, index) => {
-      if (result.status === 'fulfilled') {
-        visuals.push(result.value);
-        return;
-      }
-      console.error(`Project texture failed to load: ${projectSources[index]?.media ?? 'unknown'}`, result.reason);
-    });
-    return visuals;
-  });
+  let galleryLoadStarted = false;
   const [
     {
       heroWord,
@@ -995,7 +989,17 @@ async function startReferenceWorld(
   backgroundCopyQuad.frustumCulled = false;
   backgroundCopyQuad.matrixAutoUpdate = false;
   backgroundCopyScene.add(backgroundCopyQuad);
-  const fluid = pointerEffectsEnabled ? new ReferenceFluid(renderer) : null;
+  let fluid: ReferenceFluid | null = null;
+  let sceneMixerCompiled = false;
+  const ensureFluid = () => {
+    if (!pointerEffectsEnabled || fluid || disposed) return;
+    fluid = new ReferenceFluid(renderer);
+    if (canvasWidth > 0 && canvasHeight > 0) fluid.resize(canvasWidth, canvasHeight);
+    if (!sceneMixerCompiled) {
+      sceneMixerCompiled = true;
+      void renderer.compileAsync(sceneMixerScene, postCamera).catch(() => undefined);
+    }
+  };
   const zeroVelocityTexture = new THREE.DataTexture(
     new Uint8Array([0, 0, 0, 255]),
     1,
@@ -1061,7 +1065,7 @@ async function startReferenceWorld(
   bloomScene.add(bloomQuad);
   const sceneMixerUniforms = {
     uScene: { value: sceneTarget.texture },
-    uFluid: { value: fluid?.texture ?? zeroVelocityTexture },
+    uFluid: { value: zeroVelocityTexture as THREE.Texture },
   };
   const sceneMixerMaterial = new THREE.ShaderMaterial({
     defines: { POINTER_FX: pointerEffectsEnabled ? 1 : 0 },
@@ -1079,7 +1083,7 @@ async function startReferenceWorld(
   sceneMixerScene.add(sceneMixerQuad);
   const compositeUniforms = {
     uScene: { value: mixedSceneTarget.texture },
-    uFluid: { value: fluid?.texture ?? zeroVelocityTexture },
+    uFluid: { value: zeroVelocityTexture as THREE.Texture },
     uBloomTexture0: { value: bloomHorizontalTargets[0]!.texture },
     uBloomTexture1: { value: bloomHorizontalTargets[1]!.texture },
     uBloomTexture2: { value: bloomHorizontalTargets[2]!.texture },
@@ -1329,8 +1333,8 @@ async function startReferenceWorld(
       visual.mesh.visible = visibility > 0.002;
       galleryHasVisibleVisual ||= visual.mesh.visible;
       visual.mesh.position.set(Math.sin(offset) * 11, -offset, Math.cos(offset) * 5 - 6);
-      const pointerTiltY = coarsePointer ? 0 : cameraPointerOffset.x * 0.095;
-      const pointerTiltX = coarsePointer ? 0 : -cameraPointerOffset.y * 0.065;
+      const pointerTiltY = cameraPointerOffset.x * (coarsePointer ? 0.14 : 0.095);
+      const pointerTiltX = -cameraPointerOffset.y * (coarsePointer ? 0.09 : 0.065);
       visual.mesh.rotation.set(pointerTiltX, offset * 0.6 + pointerTiltY, 0);
       const scale = 0.9 + (compactGallery ? 0.1 : 0.2) * (1 - Math.min(1, distance));
       visual.mesh.scale.setScalar(scale);
@@ -1350,8 +1354,7 @@ async function startReferenceWorld(
     updateWorldVisibility();
     const width = Math.max(1, Math.round(outputCanvas.clientWidth || innerWidth));
     const height = Math.max(1, Math.round(outputCanvas.clientHeight || innerHeight));
-    const baseMaxDpr = width * height > 2_000_000 ? 1.25 : 1.5;
-    const rawDpr = Math.min(baseMaxDpr, devicePixelRatio || 1);
+    const rawDpr = computeOptimalDpr(width, height, gpuTier.isLegacy);
     const pixelRatio = Math.max(1, Number((rawDpr * adaptiveScale).toFixed(2)));
     if (width === canvasWidth && height === canvasHeight && pixelRatio === renderPixelRatio) {
       return;
@@ -1367,20 +1370,22 @@ async function startReferenceWorld(
     const desktopIdentityFit = clamp(Math.min(width / 1280, height / 820), 0.90, 1);
     responsiveIdentityScale =
       identityBaseScale *
-      (width <= 820 ? clamp(camera.aspect / 0.74, 0.62, 0.94) : desktopIdentityFit);
-    responsiveWordScale = width <= 820 ? clamp(camera.aspect * 1.28, 0.52, 0.64) : 1.5;
+      (width <= 820 ? clamp(camera.aspect / 0.62, 0.72, 1.0) : desktopIdentityFit);
+    responsiveWordScale = width <= 820 ? clamp(camera.aspect * 1.56, 0.66, 0.84) : 1.5;
     const wordScaleX = width <= 820 ? responsiveWordScale : 1.74;
-    const wordScaleY = width <= 820 ? responsiveWordScale : 1.35;
+    const wordScaleY = width <= 820 ? responsiveWordScale * 0.96 : 1.35;
     heroWord.scale.set(wordScaleX, wordScaleY, 1);
     heroWord.updateMatrix();
     refractionWord.scale.set(wordScaleX, wordScaleY, 1);
     refractionWord.updateMatrix();
-    galleryGroup.scale.setScalar(width <= 820 ? 0.54 : 0.96);
+    galleryGroup.scale.setScalar(width <= 820 ? 0.68 : 0.96);
     galleryGroup.updateMatrix();
     const renderWidth = Math.max(1, outputCanvas.width);
     const renderHeight = Math.max(1, outputCanvas.height);
+    const refractSize = computeRefractionSize(renderWidth, renderHeight, gpuTier.isLegacy);
+    backgroundTarget.setSize(refractSize.width, refractSize.height);
     sceneTarget.setSize(renderWidth, renderHeight);
-    mixedSceneTarget.setSize(renderWidth, renderHeight);
+    if (pointerEffectsEnabled) mixedSceneTarget.setSize(renderWidth, renderHeight);
     compositeTarget.setSize(renderWidth, renderHeight);
     fxaaUniforms.uResolutionInv.value.set(1 / renderWidth, 1 / renderHeight);
     // Half-resolution bloom threshold preserves 2x supersampled highlights ahead of the 1/4, 1/8,
@@ -1398,7 +1403,7 @@ async function startReferenceWorld(
     });
     renderer.initRenderTarget(sceneTarget);
     renderer.initRenderTarget(backgroundTarget);
-    renderer.initRenderTarget(mixedSceneTarget);
+    if (pointerEffectsEnabled) renderer.initRenderTarget(mixedSceneTarget);
     renderer.initRenderTarget(compositeTarget);
     renderer.initRenderTarget(bloomBrightTarget);
     bloomVerticalTargets.forEach((target) => renderer.initRenderTarget(target));
@@ -1443,8 +1448,48 @@ async function startReferenceWorld(
   canvasResizeObserver?.observe(outputCanvas);
   canvasResizeObserver?.observe(worldElement);
 
+  let touchActive = false;
+  let lastTouchX = 0;
+  let lastTouchY = 0;
+  const onTouchStart = (event: TouchEvent) => {
+    const t = event.touches[0];
+    if (!t || !worldInView) return;
+    touchActive = true;
+    lastTouchX = t.clientX;
+    lastTouchY = t.clientY;
+    pointerNdc.set(
+      (t.clientX / Math.max(1, canvasWidth)) * 2 - 1,
+      -((t.clientY / Math.max(1, canvasHeight)) * 2 - 1),
+    );
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    const t = event.touches[0];
+    if (!t || !worldInView) return;
+    const dx = t.clientX - lastTouchX;
+    const dy = t.clientY - lastTouchY;
+    lastTouchX = t.clientX;
+    lastTouchY = t.clientY;
+    pointerNdc.set(
+      (t.clientX / Math.max(1, canvasWidth)) * 2 - 1,
+      -((t.clientY / Math.max(1, canvasHeight)) * 2 - 1),
+    );
+    // Horizontal touch swipe gently spins the 3D A sculpture at the top without blocking vertical scroll.
+    if (scrollY < innerHeight * 0.9 && Math.abs(dx) > Math.abs(dy) * 0.75) {
+      gizmoDragDelta.setFromAxisAngle(
+        scrollRotationAxis,
+        clamp(dx / Math.max(180, canvasWidth), -0.18, 0.18) * 1.4,
+      );
+      interactionQuaternion.premultiply(gizmoDragDelta).normalize();
+    }
+  };
+  const onTouchEnd = () => {
+    touchActive = false;
+    pointerNdc.set(0, 0);
+  };
+
   const onPointerMove = (event: PointerEvent) => {
     if (!worldInView || coarsePointer) return;
+    ensureFluid();
     const normalizedX = (event.clientX / Math.max(1, canvasWidth)) * 2 - 1;
     const normalizedY = -((event.clientY / Math.max(1, canvasHeight)) * 2 - 1);
     pointerNdc.set(normalizedX, normalizedY);
@@ -1608,6 +1653,11 @@ async function startReferenceWorld(
   if (!coarsePointer) {
     addEventListener('pointermove', onPointerMove, { passive: true });
     addEventListener('pointerleave', onPointerLeave, { passive: true });
+  } else {
+    addEventListener('touchstart', onTouchStart, { passive: true });
+    addEventListener('touchmove', onTouchMove, { passive: true });
+    addEventListener('touchend', onTouchEnd, { passive: true });
+    addEventListener('touchcancel', onTouchEnd, { passive: true });
   }
   resetButton?.addEventListener('click', resetOrientation);
   rotationGizmo?.addEventListener('pointerdown', beginGizmoDrag);
@@ -1618,26 +1668,44 @@ async function startReferenceWorld(
   rotationGizmo?.addEventListener('pointercancel', releaseGizmo);
   rotationGizmo?.addEventListener('lostpointercapture', releaseGizmo);
 
+  let fastFrameCount = 0;
+  const ambientEuler = new THREE.Euler();
+  const ambientQuaternion = new THREE.Quaternion();
+
   const render = (time: number) => {
     animationFrame = 0;
     if (disposed || contextLost || document.hidden || !worldInView) return;
     const rawFrameMs = time - lastFrame;
     const deltaSeconds = Math.min(1 / 30, Math.max(1 / 240, rawFrameMs / 1000));
     lastFrame = time;
-    if (adaptiveScale > 0.72 && rawFrameMs > 24 && rawFrameMs < 180 && time - lastScaleDropTime > 2500) {
-      slowFrameCount += 1;
-      if (slowFrameCount >= 24) {
-        adaptiveScale = adaptiveScale > 0.86 ? 0.85 : 0.72;
-        slowFrameCount = 0;
-        lastScaleDropTime = time;
-        requestResize();
-      }
-    } else if (rawFrameMs <= 20) {
-      slowFrameCount = 0;
-    }
     const elapsed = Math.max(0, (time - revealStart) * 0.001);
+    // Ignore warm-up frames; only scale down on sustained <23fps drops and auto-recover when fast.
+    if (elapsed > 4 && time - lastScaleDropTime > 3000) {
+      if (adaptiveScale > 0.8 && rawFrameMs > 44 && rawFrameMs < 240) {
+        slowFrameCount += 1;
+        fastFrameCount = 0;
+        if (slowFrameCount >= 28) {
+          adaptiveScale = adaptiveScale > 0.9 ? 0.9 : 0.8;
+          slowFrameCount = 0;
+          lastScaleDropTime = time;
+          requestResize();
+        }
+      } else if (adaptiveScale < 1 && rawFrameMs > 0 && rawFrameMs < 15) {
+        fastFrameCount += 1;
+        slowFrameCount = 0;
+        if (fastFrameCount >= 45) {
+          adaptiveScale = adaptiveScale < 0.9 ? 0.9 : 1;
+          fastFrameCount = 0;
+          lastScaleDropTime = time;
+          requestResize();
+        }
+      } else {
+        slowFrameCount = 0;
+        fastFrameCount = 0;
+      }
+    }
     glassUniforms.uTime.value = 70.5 + elapsed;
-    compositeUniforms.uBoot.value = startupEnabled && !reducedMotionQuery.matches ? smoothstep(0, 2.2, elapsed) : 1;
+    compositeUniforms.uBoot.value = startupEnabled && !reducedMotionQuery.matches ? smoothstep(0, 1.35, elapsed) : 1;
     compositeUniforms.uAspect.value = canvasWidth / Math.max(1, canvasHeight);
     updateProjectScene(deltaSeconds);
 
@@ -1688,11 +1756,18 @@ async function startReferenceWorld(
       }
     }
 
-    // Keep camera mouse parallax live across both the opening hero and Works,
-    // fading out smoothly during the Works outro transition.
-    const cameraParallaxWeight = coarsePointer ? 0 : 1 - outroProgress;
-    const cameraTargetX = pointerNdc.x * 0.62 * cameraParallaxWeight;
-    const cameraTargetY = pointerNdc.y * 0.48 * cameraParallaxWeight;
+    // Keep camera parallax live across both desktop mouse and mobile touch/ambient sway.
+    const cameraParallaxWeight = reducedMotionQuery.matches ? 0 : 1 - outroProgress;
+    const mobileIdleX =
+      coarsePointer && !touchActive ? Math.sin(elapsed * 0.55) * 0.36 : 0;
+    const mobileIdleY =
+      coarsePointer && !touchActive ? Math.cos(elapsed * 0.42) * 0.22 : 0;
+    const cameraTargetX =
+      (coarsePointer ? pointerNdc.x * 0.48 + mobileIdleX : pointerNdc.x * 0.62) *
+      cameraParallaxWeight;
+    const cameraTargetY =
+      (coarsePointer ? pointerNdc.y * 0.36 + mobileIdleY : pointerNdc.y * 0.48) *
+      cameraParallaxWeight;
     cameraPointerOffset.x = THREE.MathUtils.lerp(
       cameraPointerOffset.x,
       cameraTargetX,
@@ -1727,14 +1802,28 @@ async function startReferenceWorld(
     if (!rotationEnabled) {
       deltaQuaternion.setFromAxisAngle(
         scrollRotationAxis,
-        -scrollRotation + (coarsePointer ? 0 : cameraPointerOffset.x * 0.22),
+        -scrollRotation + cameraPointerOffset.x * (coarsePointer ? 0.28 : 0.22),
       );
+    } else if (coarsePointer && !reducedMotionQuery.matches) {
+      // Gentle living figure-8 float on touch devices so the 3D A catches continuous light & reflections.
+      ambientEuler.set(
+        Math.cos(elapsed * 0.48) * 0.085 - pointerNdc.y * 0.14,
+        Math.sin(elapsed * 0.62) * 0.20 + pointerNdc.x * 0.22,
+        Math.sin(elapsed * 0.36) * 0.025,
+      );
+      ambientQuaternion.setFromEuler(ambientEuler);
     }
     if (!gizmoDragging && !gizmoAutoFrame) {
+      const restTarget =
+        rotationEnabled && coarsePointer && !reducedMotionQuery.matches
+          ? ambientQuaternion
+          : rotationEnabled
+            ? identityQuaternion
+            : deltaQuaternion;
       interactionQuaternion.slerp(
-        rotationEnabled ? identityQuaternion : deltaQuaternion,
+        restTarget,
         rotationEnabled
-          ? pointerBlend(returnForce, deltaSeconds)
+          ? pointerBlend(coarsePointer && !touchActive ? 1.8 : returnForce, deltaSeconds)
           : THREE.MathUtils.clamp(deltaSeconds * returnForce, 0, 1),
       );
     }
@@ -1823,8 +1912,13 @@ async function startReferenceWorld(
     }
     renderer.setRenderTarget(null);
     renderer.render(fxaaScene, postCamera);
-    if (worldElement.dataset.frameReady !== 'true' && compositeUniforms.uBoot.value >= 0.25) {
-      worldElement.dataset.frameReady = 'true';
+    if (worldElement.dataset.frameReady !== 'true') {
+      if (compositeUniforms.uBoot.value >= 0.02 || !startupEnabled) {
+        dismissLoader(false);
+      }
+      if (compositeUniforms.uBoot.value >= 0.25) {
+        worldElement.dataset.frameReady = 'true';
+      }
     }
 
     if (!coarsePointer && stateReadout) {
@@ -1859,6 +1953,7 @@ async function startReferenceWorld(
 
   function updateWorldVisibility() {
     worldInView = worldIntersects && scrollY < worldVisibleEnd;
+    if (scrollY > 40) startGalleryLoad();
     if (worldInView) resumeRender();
     else {
       cancelAnimationFrame(animationFrame);
@@ -1901,20 +1996,30 @@ async function startReferenceWorld(
   outputCanvas.addEventListener('webglcontextlost', onContextLost);
   outputCanvas.addEventListener('webglcontextrestored', onContextRestored);
 
+  setLoaderProgress(70);
   resize();
   if (document.fonts?.ready) {
     void document.fonts.ready.then(requestResize).catch(() => undefined);
   }
+  renderer.initTexture(glassNoiseTexture);
   if (heroWordMaterial.map) renderer.initTexture(heroWordMaterial.map);
   renderer.initTexture(studioEnvironmentTexture);
-  await Promise.all([
-    renderer.compileAsync(baseScene, camera),
-    renderer.compileAsync(refractionTypographyScene, camera),
-    renderer.compileAsync(identityScene, camera),
-    renderer.compileAsync(sceneMixerScene, postCamera),
-    renderer.compileAsync(postScene, postCamera),
-    renderer.compileAsync(fxaaScene, postCamera),
-  ]);
+  await yieldToFrame();
+  if (abortedBeforeReady) return;
+  setLoaderProgress(80);
+  // Compile core hero scenes across yielded frames so shader linking never locks the main thread.
+  await renderer.compileAsync(baseScene, camera);
+  await yieldToFrame();
+  if (abortedBeforeReady) return;
+  setLoaderProgress(88);
+  await renderer.compileAsync(identityScene, camera);
+  await renderer.compileAsync(refractionTypographyScene, camera);
+  await yieldToFrame();
+  if (abortedBeforeReady) return;
+  setLoaderProgress(96);
+  await renderer.compileAsync(postScene, postCamera);
+  await renderer.compileAsync(fxaaScene, postCamera);
+  await openingBackground.warmUpPattern(0);
 
   const dispose = () => {
     if (disposed) return;
@@ -1931,6 +2036,10 @@ async function startReferenceWorld(
     outputCanvas.removeEventListener('webglcontextrestored', onContextRestored);
     removeEventListener('pointermove', onPointerMove);
     removeEventListener('pointerleave', onPointerLeave);
+    removeEventListener('touchstart', onTouchStart);
+    removeEventListener('touchmove', onTouchMove);
+    removeEventListener('touchend', onTouchEnd);
+    removeEventListener('touchcancel', onTouchEnd);
     removeEventListener('click', onGalleryClick);
     removeEventListener('resize', requestResize);
     resetButton?.removeEventListener('click', resetOrientation);
@@ -1960,6 +2069,7 @@ async function startReferenceWorld(
     refractionWordMaterial.dispose();
     worksTexture.dispose();
     studioEnvironmentTexture.dispose();
+    glassNoiseTexture.dispose();
     identity.traverse((child) => {
       if (child instanceof THREE.Mesh) child.geometry.dispose();
     });
@@ -2006,42 +2116,109 @@ async function startReferenceWorld(
     return;
   }
 
+  function startGalleryLoad() {
+    if (galleryLoadStarted || disposed || projectSources.length === 0) return;
+    galleryLoadStarted = true;
+    void (async () => {
+      try {
+        const cardGeo = await loadCardScreenGeometry().catch(() => createGalleryGlassGeometry());
+        if (disposed) {
+          cardGeo.dispose();
+          return;
+        }
+        galleryGeometry = cardGeo;
+        // Fetch and decode all project WebPs concurrently, then upload + derive light fields 1 per frame.
+        const texturePromises = projectSources.map((project) =>
+          loadTexture(projectTextureLoader, project.media),
+        );
+        const total = projectSources.length;
+        let loadedCount = 0;
+        for (let i = 0; i < total; i += 1) {
+          const project = projectSources[i]!;
+          let texture: THREE.Texture;
+          try {
+            texture = await texturePromises[i]!;
+          } catch (error) {
+            console.error(`Project texture failed to load: ${project.media}`, error);
+            continue;
+          }
+          if (disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.anisotropy = projectAnisotropy;
+          texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+          texture.needsUpdate = true;
+          const textureImage = texture.image as { width?: number; height?: number };
+          const textureAspect =
+            Math.max(1, textureImage.width ?? 16) / Math.max(1, textureImage.height ?? 9);
+          const material = new THREE.ShaderMaterial({
+            uniforms: {
+              uMap: { value: texture },
+              uEnvironment: { value: studioEnvironmentTexture },
+              uTextureAspect: { value: textureAspect },
+              uOpacity: { value: 0 },
+              uHover: { value: 0 },
+            },
+            vertexShader: galleryVertexShader,
+            fragmentShader: galleryFragmentShader,
+            transparent: true,
+            depthTest: true,
+            depthWrite: true,
+            side: THREE.FrontSide,
+          });
+          const mesh = new THREE.Mesh(cardGeo, material);
+          mesh.visible = false;
+          mesh.renderOrder = 30;
+          const visual: GalleryVisual = { mesh, material, route: project.route, texture };
+          galleryGroup.add(mesh);
+          galleryVisuals.push(visual);
+          galleryMeshes.push(mesh);
+          galleryVisualByMesh.set(mesh, visual);
+          renderer.initTexture(texture);
+          openingBackground.setProjectTextureAt(i, total, texture);
+          loadedCount += 1;
+          // Yield after each card upload + exposure pass so scrolling & animations stay locked at 60fps.
+          await yieldToFrame();
+        }
+        if (disposed) return;
+        if (loadedCount > 0) curveSection?.setAttribute('data-webgl-gallery', 'true');
+        await renderer.compileAsync(galleryScene, camera);
+        if (disposed) return;
+        openingElement.dataset.galleryReady = loadedCount === total ? 'true' : 'false';
+        openingElement.dataset.galleryCount = `${loadedCount}/${total}`;
+      } catch {
+        if (!disposed) openingElement.dataset.galleryReady = 'false';
+      }
+    })();
+  }
+
   worldElement.dataset.modelReady = 'true';
   openingElement.dataset.modelReady = 'true';
   renderReady = true;
   revealStart = performance.now();
+  setLoaderProgress(100);
   resumeRender();
 
-  void galleryVisualsPromise.then(async (loadedGalleryVisuals) => {
-    if (disposed || loadedGalleryVisuals.length !== projectSources.length) {
-      loadedGalleryVisuals.forEach((visual) => {
-        visual.material.dispose();
-        visual.texture.dispose();
-      });
-      if (!disposed) {
-        openingElement.dataset.galleryReady = 'false';
-      }
-      return;
-    }
-
-    openingBackground.setProjectTextures(loadedGalleryVisuals.map((visual) => visual.texture));
-    loadedGalleryVisuals.forEach((visual) => {
-      galleryGroup.add(visual.mesh);
-      galleryVisuals.push(visual);
-      galleryMeshes.push(visual.mesh);
-      galleryVisualByMesh.set(visual.mesh, visual);
-    });
-    if (loadedGalleryVisuals.length > 0) curveSection?.setAttribute('data-webgl-gallery', 'true');
-    try {
-      loadedGalleryVisuals.forEach((visual) => renderer.initTexture(visual.texture));
-      await renderer.compileAsync(galleryScene, camera);
+  // Pre-warm remaining background patterns & quadtree layouts during idle frames BEFORE t=4.6s
+  // to prevent mid-animation shader compile stalls, then gently pre-load Works cards.
+  void (async () => {
+    await waitForIdle(900);
+    if (disposed) return;
+    await openingBackground.warmUpPattern(2);
+    await yieldToFrame();
+    if (disposed) return;
+    await openingBackground.warmUpPattern(1);
+    for (let layout = 1; layout <= 3; layout += 1) {
+      await yieldToFrame();
       if (disposed) return;
-      openingElement.dataset.galleryReady = 'true';
-      openingElement.dataset.galleryCount = `${loadedGalleryVisuals.length}/${projectSources.length}`;
-    } catch {
-      openingElement.dataset.galleryReady = 'false';
+      openingBackground.warmUpQuadtree(layout);
     }
-  });
+    await waitForIdle(1600);
+    if (!disposed) startGalleryLoad();
+  })();
+
+  if (scrollY > 40) startGalleryLoad();
 
   addEventListener('pagehide', onPageHide);
   addEventListener('pageshow', onPageShow);
@@ -2050,7 +2227,10 @@ async function startReferenceWorld(
 if (section && world && canvas) {
   startReferenceWorld(world, section, canvas).catch((error: unknown) => {
     console.error('Reference world failed to initialize', error);
+    dismissLoader(true);
     section.dataset.modelError = 'true';
     world.dataset.modelError = 'true';
   });
+} else {
+  dismissLoader(true);
 }
