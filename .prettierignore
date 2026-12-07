@@ -1,0 +1,9 @@
+dist/
+.astro/
+.reference-local/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+public/pagefind/
+package-lock.json

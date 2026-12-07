@@ -1,0 +1,173 @@
+---
+import InteriorBackground from '../components/InteriorBackground.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import StudioHeader from '../components/StudioHeader.astro';
+import { SITE } from '../config/site';
+import { buildSchemaGraph, personSchema, type SchemaNode } from '../lib/schema';
+import '../styles/site.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonicalPath?: string;
+  omitCanonical?: boolean;
+  noindex?: boolean;
+  type?: 'website' | 'article';
+  schema?: SchemaNode | SchemaNode[];
+  bodyClass?: string;
+  hideHeader?: boolean;
+  shareImage?: string;
+  shareImageAlt?: string;
+  shareImageWidth?: number;
+  shareImageHeight?: number;
+  hasBengali?: boolean;
+  articleMeta?: {
+    publishedTime: string;
+    modifiedTime: string;
+    tags?: readonly string[];
+  };
+}
+
+const {
+  title = SITE.title,
+  description = SITE.description,
+  canonicalPath = Astro.url.pathname,
+  omitCanonical = false,
+  noindex = false,
+  type = 'website',
+  schema = [],
+  bodyClass = '',
+  hideHeader = false,
+  shareImage = '/media/og/default.png',
+  shareImageAlt = 'MD Anik Hasan, interactive 3D web, full-stack, and native Windows software developer',
+  shareImageWidth = 1200,
+  shareImageHeight = 630,
+  hasBengali = false,
+  articleMeta,
+} = Astro.props;
+
+const canonical = new URL(canonicalPath, Astro.site);
+const extraSchemas = Array.isArray(schema) ? schema : [schema];
+const schemaGraph = buildSchemaGraph([personSchema(), ...extraSchemas]);
+const socialImage = new URL(shareImage, Astro.site);
+const socialImageType = shareImage.endsWith('.jpg') || shareImage.endsWith('.jpeg')
+  ? 'image/jpeg'
+  : shareImage.endsWith('.webp')
+    ? 'image/webp'
+    : 'image/png';
+const socialHandle = new URL(SITE.x).pathname.split('/').filter(Boolean)[0];
+const routeParts = canonicalPath.split('/').filter(Boolean);
+const section = routeParts[0] ?? 'home';
+const studioPage = !hideHeader;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content={description} />
+    <meta name="author" content={SITE.name} />
+    <meta name="google-site-verification" content="RifOZcU90W5gHKCjrueCg9PtBGAjq9LEXamyo_TaoBE" />
+    <meta name="theme-color" content="#020109" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="robots"
+      content={noindex
+        ? 'noindex, follow'
+        : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'}
+    />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    {!omitCanonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="en_US" />
+    {hasBengali && <meta property="og:locale:alternate" content="bn_BD" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={socialImage} />
+    <meta property="og:image:type" content={socialImageType} />
+    <meta property="og:image:width" content={String(shareImageWidth)} />
+    <meta property="og:image:height" content={String(shareImageHeight)} />
+    <meta property="og:image:alt" content={shareImageAlt} />
+    {
+      type === 'article' && articleMeta && (
+        <>
+          <meta property="article:published_time" content={articleMeta.publishedTime} />
+          <meta property="article:modified_time" content={articleMeta.modifiedTime} />
+          <meta property="article:author" content={`${SITE.origin}/about/`} />
+          {articleMeta.tags?.map((tag) => <meta property="article:tag" content={tag} />)}
+        </>
+      )
+    }
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content={`@${socialHandle}`} />
+    <meta name="twitter:creator" content={`@${socialHandle}`} />
+    <meta name="twitter:image" content={socialImage} />
+    <meta name="twitter:image:alt" content={shareImageAlt} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${SITE.name} Writing`}
+      href="/rss.xml"
+    />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" title="Site summary (llms.txt)" href="/llms.txt" />
+    <link
+      rel="alternate"
+      type="text/plain"
+      title="Full site reference (llms-full.txt)"
+      href="/llms-full.txt"
+    />
+    <title>{title}</title>
+    <script is:inline>
+      if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+        history.scrollRestoration = 'manual';
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        window.addEventListener(
+          'pageshow',
+          (event) => {
+            if (event.persisted) return;
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            window.dispatchEvent(new Event('portfolio:reload-top'));
+          },
+          { once: true },
+        );
+      }
+    </script>
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(schemaGraph).replace(/</g, '\\u003c')}
+    />
+    <slot name="head" />
+  </head>
+  <body
+    class:list={[bodyClass, { 'studio-page': studioPage }]}
+    data-section={section}
+    data-pagefind-ignore={noindex ? 'all' : undefined}
+  >
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    {studioPage && <InteriorBackground />}
+    <div class="site-frame">
+      <slot name="header" />
+      {!hideHeader && <StudioHeader />}
+      <main id="main-content" tabindex="-1" data-pagefind-body={!noindex ? true : undefined}>
+        <slot />
+      </main>
+      <SiteFooter />
+      <script>
+        import '../scripts/navigation-hover';
+        import '../scripts/sound-engine';
+      </script>
+    </div>
+  </body>
+</html>

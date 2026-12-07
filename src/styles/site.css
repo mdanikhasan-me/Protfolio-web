@@ -1,0 +1,5 @@
+/* Shared stylesheet entry loaded across all routes (homepage appends home.css). */
+@import './fonts.css';
+@import './global.css';
+@import './studio-pages.css';
+@import './studio-footer.css';
