@@ -13,6 +13,7 @@ import { breadcrumbSchema, profilePageSchema } from '../lib/schema';
     profilePageSchema('/about/', 'About MD Anik Hasan'),
   ]}
 >
+  <link slot="head" rel="alternate" type="text/markdown" title="About (Markdown)" href="/about.md" />
   <section class="about-composition" aria-labelledby="about-title">
     <h1 id="about-title">About</h1>
     <article class="prose about-story">

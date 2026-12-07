@@ -72,6 +72,18 @@ async function visit(dir) {
       }
 
       check(canonical === origin + route, `${route}: invalid canonical ${canonical}`);
+      check(
+        html.includes(`hreflang="x-default"`),
+        `${route}: missing hreflang="x-default" alternate link`,
+      );
+      check(
+        html.includes('rel="sitemap"'),
+        `${route}: missing rel="sitemap" discovery link`,
+      );
+      check(
+        html.includes('href="/llms.txt"'),
+        `${route}: missing llms.txt discovery link`,
+      );
       check((html.match(/<h1\b/gi) || []).length === 1, `${route}: expected one H1`);
 
       const ogImage = html.match(/<meta\b[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i)?.[1];
@@ -101,14 +113,22 @@ async function visit(dir) {
 
 await visit(root);
 
-// Verify core crawl / AI / feed / favicon assets exist.
+// Verify core crawl, discovery, Markdown mirror, feed, and icon assets exist.
 for (const requiredFile of [
   'robots.txt',
   'sitemap-index.xml',
   'sitemap.xml',
+  'image-sitemap.xml',
   'rss.xml',
   'llms.txt',
   'llms-full.txt',
+  'index.md',
+  'about.md',
+  'work.md',
+  'services.md',
+  'resume.md',
+  'humans.txt',
+  '.well-known/security.txt',
   'favicon.ico',
   'site.webmanifest',
   '404.html',
@@ -118,8 +138,17 @@ for (const requiredFile of [
 }
 
 const robots = await readFile(resolve(root, 'robots.txt'), 'utf8');
+check(robots.includes('Content-Signal:'), 'robots.txt Content-Signal directive missing');
 check(robots.includes(`Sitemap: ${origin}/sitemap-index.xml`), 'robots.txt sitemap-index declaration missing');
 check(robots.includes(`Sitemap: ${origin}/sitemap.xml`), 'robots.txt sitemap.xml declaration missing');
+check(robots.includes(`Sitemap: ${origin}/image-sitemap.xml`), 'robots.txt image-sitemap.xml declaration missing');
+
+const imageSitemap = await readFile(resolve(root, 'image-sitemap.xml'), 'utf8');
+for (const match of imageSitemap.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)) {
+  const imgUrl = new URL(match[1]);
+  check(imgUrl.origin === origin, `foreign image-sitemap entry ${imgUrl.href}`);
+  check(await exists(resolve(root, imgUrl.pathname.slice(1))), `image-sitemap missing file ${imgUrl.pathname}`);
+}
 
 const sitemapIndex = await readFile(resolve(root, 'sitemap-index.xml'), 'utf8');
 const sitemapUrls = new Set();

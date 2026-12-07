@@ -207,6 +207,7 @@ export function collectionPageSchema(input: {
   description: string;
   route: string;
   items: Array<{ name: string; route: string; description?: string }>;
+  dateModified?: string;
 }): SchemaNode {
   const url = new URL(input.route, ORIGIN).href;
   return {
@@ -215,10 +216,24 @@ export function collectionPageSchema(input: {
     name: input.name,
     description: input.description,
     url,
+    inLanguage: ['en', 'bn'],
+    ...(input.dateModified ? { dateModified: input.dateModified } : {}),
+    primaryImageOfPage: {
+      '@type': 'ImageObject',
+      url: DEFAULT_IMAGE,
+      width: 1200,
+      height: 630,
+    },
+    speakable: {
+      '@type': 'SpeakableSpecification',
+      cssSelector: ['h1', '.about-lead', '.page-intro'],
+    },
     isPartOf: { '@id': WEBSITE_ID },
+    about: { '@id': PERSON_ID },
     author: { '@id': PERSON_ID },
     mainEntity: {
       '@type': 'ItemList',
+      numberOfItems: input.items.length,
       itemListElement: input.items.map((item, idx) => ({
         '@type': 'ListItem',
         position: idx + 1,
@@ -369,4 +384,23 @@ export function softwareApplicationSchema(input: {
 export interface FaqItem {
   question: string;
   answer: string;
+}
+
+export function faqSchema(items: readonly FaqItem[], route: string): SchemaNode {
+  const url = new URL(route, ORIGIN).href;
+  return {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    url,
+    inLanguage: 'en',
+    isPartOf: { '@id': WEBSITE_ID },
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  };
 }

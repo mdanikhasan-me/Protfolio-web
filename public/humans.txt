@@ -1,0 +1,12 @@
+/* TEAM */
+Developer & Designer: MD Anik Hasan (Sawlper)
+Contact: hello@mdanikhasan.com
+GitHub: https://github.com/mdanikhasan-me
+Site: https://www.mdanikhasan.com/
+Location: Bangladesh
+
+/* SITE */
+Standards: HTML5, CSS3, TypeScript, WebGL2, Schema.org JSON-LD, RSS 2.0
+Framework: Astro, Three.js, Pagefind
+Languages: English, Bengali
+Last update: 2026-12-07

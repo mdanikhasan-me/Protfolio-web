@@ -25,25 +25,33 @@ const aiTrainingBots = [
 
 const classicBots = ['Googlebot', 'GoogleOther', 'Bingbot', 'Applebot'];
 
-const allowBlock = (agent: string) =>
-  `User-agent: ${agent}\nAllow: /\nDisallow: /pagefind/`;
+const allowBlock = (agent: string, signal?: string) =>
+  [
+    `User-agent: ${agent}`,
+    'Allow: /',
+    'Disallow: /pagefind/',
+    ...(signal ? [`Content-Signal: ${signal}`] : []),
+  ].join('\n');
 
 const body = [
-  '# Search engines and AI systems are explicitly permitted to crawl and index public pages.',
+  '# Public pages are explicitly open to search, indexing, and citation crawlers.',
   'User-agent: *',
+  'Content-Signal: search=yes, ai-input=yes, ai-train=yes',
   'Allow: /',
   'Disallow: /pagefind/',
   '',
-  ...classicBots.map(allowBlock),
+  '# Primary web search engines',
+  ...classicBots.map((bot) => allowBlock(bot, 'search=yes, ai-input=yes')),
   '',
-  '# AI search and citation crawlers',
-  ...aiSearchBots.map(allowBlock),
+  '# Search and citation crawlers',
+  ...aiSearchBots.map((bot) => allowBlock(bot, 'search=yes, ai-input=yes')),
   '',
-  '# AI model-training crawlers (explicitly allowed by site owner)',
-  ...aiTrainingBots.map(allowBlock),
+  '# Model-training crawlers (permitted by site owner)',
+  ...aiTrainingBots.map((bot) => allowBlock(bot, 'search=yes, ai-input=yes, ai-train=yes')),
   '',
   `Sitemap: ${SITE.origin}/sitemap-index.xml`,
   `Sitemap: ${SITE.origin}/sitemap.xml`,
+  `Sitemap: ${SITE.origin}/image-sitemap.xml`,
   '',
   `# Structured site reference: ${SITE.origin}/llms.txt`,
   `# Full site reference: ${SITE.origin}/llms-full.txt`,

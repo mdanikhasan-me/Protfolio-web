@@ -6,6 +6,9 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
   <sitemap>
     <loc>${SITE.origin}/sitemap-0.xml</loc>
   </sitemap>
+  <sitemap>
+    <loc>${SITE.origin}/image-sitemap.xml</loc>
+  </sitemap>
 </sitemapindex>
 `;
 

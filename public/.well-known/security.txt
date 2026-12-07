@@ -1,0 +1,5 @@
+Contact: mailto:hello@mdanikhasan.com
+Expires: 2027-12-31T23:59:00.000Z
+Preferred-Languages: en, bn
+Canonical: https://www.mdanikhasan.com/.well-known/security.txt
+Policy: https://www.mdanikhasan.com/privacy/

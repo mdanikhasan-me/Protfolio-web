@@ -19,7 +19,7 @@ export async function writeManifest(directory, revision) {
       if (entry.isDirectory()) await visit(file);
       else if (entry.isFile()) {
         const path = relative(root, file).split(sep).join('/');
-        if (path === manifestName || path === 'CNAME') continue;
+        if (path === manifestName || path === 'CNAME' || path === '.nojekyll') continue;
         const bytes = await readFile(file);
         // Exercise actual pretty URLs, including nested project/article routes.
         const route = path.replace(/(^|\/)index\.html$/, '$1');

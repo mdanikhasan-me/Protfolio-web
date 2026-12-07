@@ -84,6 +84,15 @@ const studioPage = !hideHeader;
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
     <link rel="manifest" href="/site.webmanifest" />
     {!omitCanonical && <link rel="canonical" href={canonical} />}
+    {
+      !omitCanonical && !noindex && (
+        <>
+          <link rel="alternate" hreflang="en" href={canonical} />
+          <link rel="alternate" hreflang="x-default" href={canonical} />
+        </>
+      )
+    }
+    <link rel="author" href={`${SITE.origin}/about/`} />
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:locale" content="en_US" />
@@ -129,6 +138,7 @@ const studioPage = !hideHeader;
     />
     <title>{title}</title>
     <script is:inline>
+      document.documentElement.dataset.js = 'true';
       if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
         history.scrollRestoration = 'manual';
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });

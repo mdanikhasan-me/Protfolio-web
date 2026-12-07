@@ -3,7 +3,7 @@ import Breadcrumbs from '../components/Breadcrumbs.astro';
 import PageHero from '../components/PageHero.astro';
 import { SITE } from '../config/site';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { breadcrumbSchema, type FaqItem } from '../lib/schema';
+import { breadcrumbSchema, faqSchema, type FaqItem } from '../lib/schema';
 
 const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Start a project' }];
 
@@ -53,7 +53,7 @@ const faqs: FaqItem[] = [
 <BaseLayout
   title="Hire MD Anik Hasan: Start a Project | Bangladesh"
   description="Start a website, custom software, or native Windows app project with MD Anik Hasan. See what to include in your first note."
-  schema={breadcrumbSchema(breadcrumbs)}
+  schema={[breadcrumbSchema(breadcrumbs), faqSchema(faqs, '/hire/')]}
 >
   <Breadcrumbs items={breadcrumbs} />
   <PageHero
